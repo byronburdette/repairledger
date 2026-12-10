@@ -1,6 +1,6 @@
 # Repair Ledger: Build Plan
 
-Status: **approved 2026-12-09**. Next: step 5.
+Status: **approved 2026-12-09**. Next: step 6.
 
 [SPEC.md](SPEC.md) says what to build. This file tracks the order and progress. Each step ends with something to test, a tick here, a line under "Session notes" if a later session needs to know something, and a commit.
 
@@ -32,7 +32,7 @@ No library is needed for the PWA manifest (built into Next.js), CSV export or da
 
 ### Purchases and inventory
 
-- [ ] **5. Add a purchase.** Entry form with the consumable flag, item groups and running "remaining" amount, saved in one transaction.
+- [x] **5. Add a purchase.** Entry form with the consumable flag, item groups and running "remaining" amount, saved in one transaction.
 	- Test: save a mixed purchase and a consumable one, and confirm a mismatched total can't be saved.
 - [ ] **6. Purchase list and detail.** List with derived summaries, and a detail page showing every item.
 	- Test: the purchases from step 5 show the right summaries.
@@ -91,3 +91,10 @@ No library is needed for the PWA manifest (built into Next.js), CSV export or da
 	- The schema can't check unique links, missing rows, blank scrap notes, date formats or whole cents. Mutations must (`assertCents` covers the last one).
 	- Tests use `convexTest(schema)` with no `modules` argument, which relies on the `inline` setting in `vitest.config.mts`.
 	- An unused `setupCheck` table from step 2 is still in the local database. It's harmless and can be deleted from the Convex dashboard.
+- Step 5:
+	- `purchase.create` takes item groups and makes the rows. Shared checks (dates, links, required text) are in `convex/lib/validate.ts`. Throw `ConvexError` for messages the user should see.
+	- Form pattern to reuse: a Zod schema turns input text into saved values (`purchase-schema.ts`), `FormField` wraps each input, and `errorMessage` feeds a Sonner toast.
+	- `purchase-list.tsx` is a basic list. Step 6 adds item summaries and detail pages.
+	- A purchase is limited to 500 units (`maxUnits`).
+	- `npm test` goes through `scripts/test.mjs`, because Vitest fails with "reading 'config'" when the terminal's folder is `d:\` instead of `D:\`.
+	- For browser tests that save data, use a copy of the project with its own `.convex` folder and ports. Never save test data in the real database.

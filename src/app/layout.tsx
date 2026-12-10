@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { AppNav } from "@/components/app-nav";
 import { ThemeProvider } from "@/components/theme-provider";
+import { Toaster } from "@/components/ui/sonner";
 import { ConvexClientProvider } from "./convex-client-provider";
 import "./globals.css";
 
@@ -34,7 +35,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
 			// The theme class is added before React starts, so React is told
 			// to expect <html> to differ from what the server sent.
 			suppressHydrationWarning
-			className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+			className={`${geistSans.variable} ${geistMono.variable} h-full scroll-pb-40 antialiased`}
 		>
 			<body className="min-h-full md:flex">
 				<ThemeProvider>
@@ -45,6 +46,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
 							<div className="mx-auto max-w-5xl">{children}</div>
 						</main>
 					</ConvexClientProvider>
+					<Toaster position="top-center" />
 				</ThemeProvider>
 			</body>
 		</html>

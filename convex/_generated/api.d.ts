@@ -9,6 +9,8 @@
  */
 
 import type * as lib_money from "../lib/money.js";
+import type * as lib_validate from "../lib/validate.js";
+import type * as purchase from "../purchase.js";
 
 import type {
   ApiFromModules,
@@ -18,6 +20,8 @@ import type {
 
 declare const fullApi: ApiFromModules<{
   "lib/money": typeof lib_money;
+  "lib/validate": typeof lib_validate;
+  purchase: typeof purchase;
 }>;
 
 /**
