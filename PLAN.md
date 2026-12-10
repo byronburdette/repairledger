@@ -1,6 +1,6 @@
 # Repair Ledger: Build Plan
 
-Status: **approved 2026-12-09**. Next: step 2.
+Status: **approved 2026-12-09**. Next: step 3.
 
 [SPEC.md](SPEC.md) says what to build. This file tracks the order and progress. Each step ends with something to test, a tick here, a line under "Session notes" if a later session needs to know something, and a commit.
 
@@ -22,7 +22,7 @@ No library is needed for the PWA manifest (built into Next.js), CSV export or da
 
 - [x] **1. Project rules.** Apply the approved changes to SPEC.md, create CLAUDE.md, and start the git repository.
 	- Test: read both files.
-- [ ] **2. App skeleton.** Next.js, TypeScript, Tailwind, shadcn/ui and Prettier (tabs, width 4), with a local Convex deployment.
+- [x] **2. App skeleton.** Next.js, TypeScript, Tailwind, shadcn/ui and Prettier (tabs, width 4), with a local Convex deployment.
 	- Test: the app opens and shows a value read live from Convex.
 - [ ] **3. Layout.** Navigation for the five main views (sidebar on desktop, bottom bar on mobile), with light and dark themes.
 	- Test: move between the empty pages at desktop and phone widths.
@@ -75,3 +75,10 @@ No library is needed for the PWA manifest (built into Next.js), CSV export or da
 
 - Planning (2026-12-09): the PC has Node 26.15, npm 11.21 and Git 2.56. pnpm isn't installed, so the project uses npm.
 - Step 1: the spec review is finished and its approved changes are in SPEC.md. Considered and rejected: a note on parts, and tracking harvested parts used in repairs.
+- Step 2:
+	- `npm run dev` starts both Convex and Next.js. The Convex deployment is anonymous (no account), so in a non-interactive shell its first setup needs `CONVEX_AGENT_MODE=anonymous`.
+	- **All app data is in `.convex/local/` in this folder**, which git ignores. Never delete it or run `git clean -x`.
+	- `setupCheck` (the table, `convex/setupCheck.ts` and `src/app/setup-check.tsx`) is temporary. Step 3 replaces the page and step 4 removes the rest.
+	- The scaffold's `cacheComponents` and `partialPrefetching` flags were removed, since data arrives live from Convex in client components.
+	- The `cn` package is shadcn's own replacement for `clsx` + `tailwind-merge`.
+	- On Windows, stopping an agent's background `npm run dev` leaves its node and `convex-local-backend` processes running. Stop them too, or the ports stay taken.

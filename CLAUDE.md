@@ -10,12 +10,20 @@ Single-user web app that tracks the expenses, inventory and profit of a tech rep
 - Build one PLAN.md step at a time, in small pieces the user can test, then stop.
 - After each step, tick it off in PLAN.md, note anything a future session needs, and commit.
 
+## Commands
+
+- `npm run dev`: run the app (http://localhost:3000) and the local database together
+- `npm run lint`, `npm run typecheck`, `npm run format`: run all three before each commit
+
 ## Stack
 
 - Next.js, TypeScript, Tailwind CSS and shadcn/ui
 - Convex (local deployment) for the database and image storage
 - React Hook Form + Zod, Recharts and Sonner (both through shadcn/ui), Vitest + convex-test
 - npm. Ask before adding other libraries.
+
+- Import Convex's generated API from `@convex/_generated/api`, and app code from `@/`.
+- Read [AGENTS.md](AGENTS.md): the Next.js and Convex docs for the installed versions are in `node_modules`.
 
 ## Money
 
@@ -39,3 +47,21 @@ Single-user web app that tracks the expenses, inventory and profit of a tech rep
 ## Explaining
 
 - The user knows JS/TS and SQL well and is learning React. Briefly explain React patterns as they're used, and point out where Convex differs from SQL.
+
+<!-- BEGIN:convex-agent-rules -->
+
+## This is NOT the Convex you know
+
+<!-- prettier-ignore -->
+This version of Convex may differ from your training data: APIs, conventions and
+recommended components may all have changed. Before writing any Convex code,
+read `node_modules/convex/docs/what-to-use-when.md` first, then the relevant
+guide in `node_modules/convex/docs/`. They match the installed version.
+
+`node_modules/convex/docs/index.md` lists every page.
+
+`npx convex dev` adds this block back if it's removed, so commit it with your
+work.
+
+<!-- To turn this off, run npx convex ai-files disable. -->
+<!-- END:convex-agent-rules -->
