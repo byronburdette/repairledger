@@ -1,0 +1,77 @@
+# Repair Ledger: Build Plan
+
+Status: **approved 2026-12-09**. Next: step 2.
+
+[SPEC.md](SPEC.md) says what to build. This file tracks the order and progress. Each step ends with something to test, a tick here, a line under "Session notes" if a later session needs to know something, and a commit.
+
+## Libraries
+
+| Library | Why |
+| --- | --- |
+| React Hook Form + Zod | The purchase and sale forms have repeating rows, live totals and validation that blocks saving. |
+| Recharts, through shadcn/ui's chart component | Dashboard charts that match the theme. |
+| Sonner, through shadcn/ui | Short "saved" and error messages. |
+| Vitest + convex-test | Automated tests for the money and integrity rules, where a quiet bug would do the most harm. |
+| prettier-plugin-tailwindcss | Keeps Tailwind classes in a consistent order. |
+
+No library is needed for the PWA manifest (built into Next.js), CSV export or dates (stored as `YYYY-MM-DD` text).
+
+## Steps
+
+### Foundation
+
+- [x] **1. Project rules.** Apply the approved changes to SPEC.md, create CLAUDE.md, and start the git repository.
+	- Test: read both files.
+- [ ] **2. App skeleton.** Next.js, TypeScript, Tailwind, shadcn/ui and Prettier (tabs, width 4), with a local Convex deployment.
+	- Test: the app opens and shows a value read live from Convex.
+- [ ] **3. Layout.** Navigation for the five main views (sidebar on desktop, bottom bar on mobile), with light and dark themes.
+	- Test: move between the empty pages at desktop and phone widths.
+- [ ] **4. Schema and money helpers.** All tables and indexes, plus dollar/cent conversion, even splits and proportional splits, with tests.
+	- Test: `npm test` passes, including $10.00 across 3 = $3.34, $3.33, $3.33.
+
+### Purchases and inventory
+
+- [ ] **5. Add a purchase.** Entry form with the consumable flag, item groups and running "remaining" amount, saved in one transaction.
+	- Test: save a mixed purchase and a consumable one, and confirm a mismatched total can't be saved.
+- [ ] **6. Purchase list and detail.** List with derived summaries, and a detail page showing every item.
+	- Test: the purchases from step 5 show the right summaries.
+- [ ] **7. Edit a purchase.** Edit the purchase and its items, add or remove items, and apply a cost difference to an item I choose.
+	- Test: change one item's cost, see the save blocked, then fix it with one click.
+- [ ] **8. Inventory.** Filterable list of available devices, parts and tools, plus setting a dispose date.
+	- Test: filter by type, then dispose of an item and see it leave the list.
+- [ ] **9. Images.** Upload, view and delete receipts and device photos.
+	- Test: add a receipt and a device photo, including from a phone-sized window.
+
+### Repairs and sales
+
+- [ ] **10. Repairs.** Create and delete a repair, add and remove parts, notes and images, and see its cost. Status shows Pending for now.
+	- Test: the device and its parts leave the available list, and return when the repair is deleted.
+- [ ] **11. Create a sale.** Form with all five line types, fees, shipping and an optional sale date.
+	- Test: make a sale with several line types and confirm its items no longer appear in the pickers.
+- [ ] **12. Sale list and editing.** Listed vs. sold, line details, mark as sold, edit and delete.
+	- Test: list a repair, mark it sold, then delete the sale and see the items come back.
+- [ ] **13. Repair status and profit.** Derived Pending/Listed/Sold status and filter, with profit on the detail page.
+	- Test: check one repair's profit by hand.
+
+### Reporting and finish
+
+- [ ] **14. Dashboard figures.** Every total in the spec, plus profit per repair and scrap device results.
+	- Test: compare against a small worked example with known answers.
+- [ ] **15. Dashboard charts.** Revenue by line type, and profit over time.
+	- Test: the charts match the figures from step 14.
+- [ ] **16. Yearly export.** CSVs of purchases, sales and year-end inventory for a chosen year.
+	- Test: open them in a spreadsheet, and confirm an item bought in one year and sold in the next is in the first year's inventory.
+- [ ] **17. Installable app.** Manifest and icons.
+	- Test: install it from the browser on desktop. Phone installation is tested after hosting (see below).
+- [ ] **18. Backup and final pass.** Document and try a Convex export and restore, then check every view for mobile layout, empty states and errors.
+	- Test: restore a backup into a clean deployment.
+
+## Known limits while running locally
+
+- **Phone access:** browsers only offer a full app install over HTTPS or on `localhost`, so a phone can't properly install the app from this PC's local address. The manifest and icons will be ready for when it's hosted.
+- **Before hosting:** the app has no login, so anyone with the URL could read and change the data. Add sign-in before deploying.
+
+## Session notes
+
+- Planning (2026-12-09): the PC has Node 26.15, npm 11.21 and Git 2.56. pnpm isn't installed, so the project uses npm.
+- Step 1: the spec review is finished and its approved changes are in SPEC.md. Considered and rejected: a note on parts, and tracking harvested parts used in repairs.
