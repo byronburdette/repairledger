@@ -1,10 +1,14 @@
-import { SetupCheck } from "./setup-check";
+import type { Metadata } from "next";
+import { EmptyState } from "@/components/empty-state";
+import { PageHeader } from "@/components/page-header";
 
-// The file's location sets its URL: src/app/page.tsx is "/".
-export default function HomePage() {
+export const metadata: Metadata = { title: "Dashboard" };
+
+export default function DashboardPage() {
 	return (
-		<main className="flex flex-1 items-center justify-center p-4">
-			<SetupCheck />
-		</main>
+		<>
+			<PageHeader title="Dashboard" />
+			<EmptyState>Totals and profit will appear here.</EmptyState>
+		</>
 	);
 }

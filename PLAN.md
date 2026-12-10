@@ -1,6 +1,6 @@
 # Repair Ledger: Build Plan
 
-Status: **approved 2026-12-09**. Next: step 3.
+Status: **approved 2026-12-09**. Next: step 4.
 
 [SPEC.md](SPEC.md) says what to build. This file tracks the order and progress. Each step ends with something to test, a tick here, a line under "Session notes" if a later session needs to know something, and a commit.
 
@@ -24,7 +24,7 @@ No library is needed for the PWA manifest (built into Next.js), CSV export or da
 	- Test: read both files.
 - [x] **2. App skeleton.** Next.js, TypeScript, Tailwind, shadcn/ui and Prettier (tabs, width 4), with a local Convex deployment.
 	- Test: the app opens and shows a value read live from Convex.
-- [ ] **3. Layout.** Navigation for the five main views (sidebar on desktop, bottom bar on mobile), with light and dark themes.
+- [x] **3. Layout.** Navigation for the five main views (sidebar on desktop, bottom bar on mobile), with light and dark themes.
 	- Test: move between the empty pages at desktop and phone widths.
 - [ ] **4. Schema and money helpers.** All tables and indexes, plus dollar/cent conversion, even splits and proportional splits, with tests.
 	- Test: `npm test` passes, including $10.00 across 3 = $3.34, $3.33, $3.33.
@@ -78,7 +78,10 @@ No library is needed for the PWA manifest (built into Next.js), CSV export or da
 - Step 2:
 	- `npm run dev` starts both Convex and Next.js. The Convex deployment is anonymous (no account), so in a non-interactive shell its first setup needs `CONVEX_AGENT_MODE=anonymous`.
 	- **All app data is in `.convex/local/` in this folder**, which git ignores. Never delete it or run `git clean -x`.
-	- `setupCheck` (the table, `convex/setupCheck.ts` and `src/app/setup-check.tsx`) is temporary. Step 3 replaces the page and step 4 removes the rest.
+	- `setupCheck` (the table and `convex/setupCheck.ts`) is temporary and no longer used by any page. Step 4 removes it.
 	- The scaffold's `cacheComponents` and `partialPrefetching` flags were removed, since data arrives live from Convex in client components.
 	- The `cn` package is shadcn's own replacement for `clsx` + `tailwind-merge`.
 	- On Windows, stopping an agent's background `npm run dev` leaves its node and `convex-local-backend` processes running. Stop them too, or the ports stay taken.
+- Step 3:
+	- Navigation links are in `src/components/app-nav.tsx`. Each page starts with `PageHeader` (its `actions` prop takes buttons such as "Add purchase") and uses `EmptyState` for empty lists.
+	- Light and dark follow the device setting through CSS alone, with no in-app switch. Theme colors are in `src/app/globals.css`.

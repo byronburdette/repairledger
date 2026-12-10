@@ -1,5 +1,6 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import { AppNav } from "@/components/app-nav";
 import { ConvexClientProvider } from "./convex-client-provider";
 import "./globals.css";
 
@@ -14,20 +15,31 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-	title: "Repair Ledger",
+	// Each page sets its own title, which replaces the %s.
+	title: { template: "%s · Repair Ledger", default: "Repair Ledger" },
 	description: "Expenses, inventory and profit for a tech repair business",
 };
 
+// Lets the bottom bar's background extend under a phone's home indicator.
+export const viewport: Viewport = { viewportFit: "cover" };
+
 // Next.js wraps every page in this layout. It's a "server component" (the
 // default), which runs on the server and sends finished HTML to the browser.
+// Moving between pages swaps only `children`; the navigation stays in place.
 export default function RootLayout({ children }: LayoutProps<"/">) {
 	return (
 		<html
 			lang="en"
 			className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
 		>
-			<body className="flex min-h-full flex-col">
-				<ConvexClientProvider>{children}</ConvexClientProvider>
+			<body className="min-h-full md:flex">
+				<ConvexClientProvider>
+					<AppNav />
+					{/* Bottom padding keeps content clear of the phone bar. */}
+					<main className="min-w-0 flex-1 px-4 pt-6 pb-[calc(6rem+env(safe-area-inset-bottom))] md:px-8 md:py-8">
+						<div className="mx-auto max-w-5xl">{children}</div>
+					</main>
+				</ConvexClientProvider>
 			</body>
 		</html>
 	);
