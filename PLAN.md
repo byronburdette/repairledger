@@ -11,6 +11,7 @@ Status: **approved 2026-12-09**. Next: step 4.
 | React Hook Form + Zod | The purchase and sale forms have repeating rows, live totals and validation that blocks saving. |
 | Recharts, through shadcn/ui's chart component | Dashboard charts that match the theme. |
 | Sonner, through shadcn/ui | Short "saved" and error messages. |
+| next-themes | Remembers the theme chosen with the in-app switch and applies it without a flash. |
 | Vitest + convex-test | Automated tests for the money and integrity rules, where a quiet bug would do the most harm. |
 | prettier-plugin-tailwindcss | Keeps Tailwind classes in a consistent order. |
 
@@ -84,4 +85,4 @@ No library is needed for the PWA manifest (built into Next.js), CSV export or da
 	- On Windows, stopping an agent's background `npm run dev` leaves its node and `convex-local-backend` processes running. Stop them too, or the ports stay taken.
 - Step 3:
 	- Navigation links are in `src/components/app-nav.tsx`. Each page starts with `PageHeader` (its `actions` prop takes buttons such as "Add purchase") and uses `EmptyState` for empty lists.
-	- Light and dark follow the device setting through CSS alone, with no in-app switch. Theme colors are in `src/app/globals.css`.
+	- The theme switch (Device, Light, Dark) is at the bottom of the sidebar on desktop and in `PageHeader` on phones. Theme colors are in `src/app/globals.css`.

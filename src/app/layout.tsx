@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { AppNav } from "@/components/app-nav";
+import { ThemeProvider } from "@/components/theme-provider";
 import { ConvexClientProvider } from "./convex-client-provider";
 import "./globals.css";
 
@@ -30,16 +31,21 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
 	return (
 		<html
 			lang="en"
+			// The theme class is added before React starts, so React is told
+			// to expect <html> to differ from what the server sent.
+			suppressHydrationWarning
 			className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
 		>
 			<body className="min-h-full md:flex">
-				<ConvexClientProvider>
-					<AppNav />
-					{/* Bottom padding keeps content clear of the phone bar. */}
-					<main className="min-w-0 flex-1 px-4 pt-6 pb-[calc(6rem+env(safe-area-inset-bottom))] md:px-8 md:py-8">
-						<div className="mx-auto max-w-5xl">{children}</div>
-					</main>
-				</ConvexClientProvider>
+				<ThemeProvider>
+					<ConvexClientProvider>
+						<AppNav />
+						{/* Bottom padding keeps content clear of the phone bar. */}
+						<main className="min-w-0 flex-1 px-4 pt-6 pb-[calc(6rem+env(safe-area-inset-bottom))] md:px-8 md:py-8">
+							<div className="mx-auto max-w-5xl">{children}</div>
+						</main>
+					</ConvexClientProvider>
+				</ThemeProvider>
 			</body>
 		</html>
 	);

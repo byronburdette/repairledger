@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { ThemeSwitch } from "@/components/theme-switch";
 import { cn } from "@/lib/utils";
 
 type NavItem = { href: string; label: string; icon: LucideIcon };
@@ -39,7 +40,7 @@ export function AppNav() {
 	return (
 		<nav
 			aria-label="Main"
-			className="fixed inset-x-0 bottom-0 z-40 border-t bg-sidebar pb-[env(safe-area-inset-bottom)] text-sidebar-foreground md:sticky md:top-0 md:h-dvh md:w-56 md:shrink-0 md:border-t-0 md:border-r md:p-3"
+			className="fixed inset-x-0 bottom-0 z-40 border-t bg-sidebar pb-[env(safe-area-inset-bottom)] text-sidebar-foreground md:sticky md:top-0 md:flex md:h-dvh md:w-56 md:shrink-0 md:flex-col md:border-t-0 md:border-r md:p-3"
 		>
 			<p className="hidden px-3 pt-2 pb-5 text-base font-semibold md:block">
 				Repair Ledger
@@ -70,6 +71,9 @@ export function AppNav() {
 					);
 				})}
 			</ul>
+			<div className="mt-auto hidden md:block">
+				<ThemeSwitch />
+			</div>
 		</nav>
 	);
 }

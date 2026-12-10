@@ -19,7 +19,7 @@ Single-user web app that tracks the expenses, inventory and profit of a tech rep
 
 - Next.js, TypeScript, Tailwind CSS and shadcn/ui
 - Convex (local deployment) for the database and image storage
-- React Hook Form + Zod, Recharts and Sonner (both through shadcn/ui), Vitest + convex-test
+- React Hook Form + Zod, Recharts and Sonner (both through shadcn/ui), next-themes, Vitest + convex-test
 - npm. Ask before adding other libraries.
 
 - Import Convex's generated API from `@convex/_generated/api`, and app code from `@/`.
