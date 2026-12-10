@@ -8,7 +8,7 @@
  * @module
  */
 
-import type * as setupCheck from "../setupCheck.js";
+import type * as lib_money from "../lib/money.js";
 
 import type {
   ApiFromModules,
@@ -17,7 +17,7 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
-  setupCheck: typeof setupCheck;
+  "lib/money": typeof lib_money;
 }>;
 
 /**

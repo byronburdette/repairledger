@@ -13,7 +13,8 @@ Single-user web app that tracks the expenses, inventory and profit of a tech rep
 ## Commands
 
 - `npm run dev`: run the app (http://localhost:3000) and the local database together
-- `npm run lint`, `npm run typecheck`, `npm run format`: run all three before each commit
+- `npm test`: run the automated tests (`npm run test:watch` reruns them on save)
+- Before each commit, run `npm test`, `npm run lint`, `npm run typecheck` and `npm run format`
 
 ## Stack
 
@@ -27,6 +28,7 @@ Single-user web app that tracks the expenses, inventory and profit of a tech rep
 
 ## Money
 
+- Use the functions in `convex/lib/money.ts` for all conversions and splits.
 - Store integer cents. Enter and display dollars with 2 decimal places.
 - Convert with `Math.round(dollars * 100)`, never truncation. Limit inputs to 2 decimal places.
 - Splits must add up exactly, with leftover cents going to the first rows.

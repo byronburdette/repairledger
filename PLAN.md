@@ -1,6 +1,6 @@
 # Repair Ledger: Build Plan
 
-Status: **approved 2026-12-09**. Next: step 4.
+Status: **approved 2026-12-09**. Next: step 5.
 
 [SPEC.md](SPEC.md) says what to build. This file tracks the order and progress. Each step ends with something to test, a tick here, a line under "Session notes" if a later session needs to know something, and a commit.
 
@@ -27,7 +27,7 @@ No library is needed for the PWA manifest (built into Next.js), CSV export or da
 	- Test: the app opens and shows a value read live from Convex.
 - [x] **3. Layout.** Navigation for the five main views (sidebar on desktop, bottom bar on mobile), with light and dark themes.
 	- Test: move between the empty pages at desktop and phone widths.
-- [ ] **4. Schema and money helpers.** All tables and indexes, plus dollar/cent conversion, even splits and proportional splits, with tests.
+- [x] **4. Schema and money helpers.** All tables and indexes, plus dollar/cent conversion, even splits and proportional splits, with tests.
 	- Test: `npm test` passes, including $10.00 across 3 = $3.34, $3.33, $3.33.
 
 ### Purchases and inventory
@@ -79,10 +79,15 @@ No library is needed for the PWA manifest (built into Next.js), CSV export or da
 - Step 2:
 	- `npm run dev` starts both Convex and Next.js. The Convex deployment is anonymous (no account), so in a non-interactive shell its first setup needs `CONVEX_AGENT_MODE=anonymous`.
 	- **All app data is in `.convex/local/` in this folder**, which git ignores. Never delete it or run `git clean -x`.
-	- `setupCheck` (the table and `convex/setupCheck.ts`) is temporary and no longer used by any page. Step 4 removes it.
 	- The scaffold's `cacheComponents` and `partialPrefetching` flags were removed, since data arrives live from Convex in client components.
 	- The `cn` package is shadcn's own replacement for `clsx` + `tailwind-merge`.
 	- On Windows, stopping an agent's background `npm run dev` leaves its node and `convex-local-backend` processes running. Stop them too, or the ports stay taken.
 - Step 3:
 	- Navigation links are in `src/components/app-nav.tsx`. Each page starts with `PageHeader` (its `actions` prop takes buttons such as "Add purchase") and uses `EmptyState` for empty lists.
 	- The theme switch (Device, Light, Dark) is at the bottom of the sidebar on desktop and in `PageHeader` on phones. Theme colors are in `src/app/globals.css`.
+- Step 4:
+	- Money functions are in `convex/lib/money.ts`, shared by the app (`@convex/lib/money`) and the Convex functions. `splitByPrice` gives $0 lines no share unless every line is $0.
+	- The `deviceType` and `market` validators are exported from `convex/schema.ts`. Form options can come from their `members`.
+	- The schema can't check unique links, missing rows, blank scrap notes, date formats or whole cents. Mutations must (`assertCents` covers the last one).
+	- Tests use `convexTest(schema)` with no `modules` argument, which relies on the `inline` setting in `vitest.config.mts`.
+	- An unused `setupCheck` table from step 2 is still in the local database. It's harmless and can be deleted from the Convex dashboard.
