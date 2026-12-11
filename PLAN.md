@@ -1,6 +1,6 @@
 # Repair Ledger: Build Plan
 
-Status: **approved 2026-12-09**. Next: step 7.
+Status: **approved 2026-12-09**. Next: step 8.
 
 [SPEC.md](SPEC.md) says what to build. This file tracks the order and progress. Each step ends with something to test, a tick here, a line under "Session notes" if a later session needs to know something, and a commit.
 
@@ -36,7 +36,7 @@ No library is needed for the PWA manifest (built into Next.js), CSV export or da
 	- Test: save a mixed purchase and a consumable one, and confirm a mismatched total can't be saved.
 - [x] **6. Purchase list and detail.** List with derived summaries, and a detail page showing every item.
 	- Test: the purchases from step 5 show the right summaries.
-- [ ] **7. Edit a purchase.** Edit the purchase and its items, add or remove items, and apply a cost difference to an item I choose.
+- [x] **7. Edit a purchase.** Edit the purchase and its items, add or remove items, and apply a cost difference to an item I choose. Delete a purchase.
 	- Test: change one item's cost, see the save blocked, then fix it with one click.
 - [ ] **8. Inventory.** Filterable list of available devices, parts and tools, plus setting a dispose date.
 	- Test: filter by type, then dispose of an item and see it leave the list.
@@ -102,3 +102,11 @@ No library is needed for the PWA manifest (built into Next.js), CSV export or da
 	- `purchase.list` reads each item table once and counts in code. Convex allows 4,096 lookups and 32,000 rows per query, so avoid per-row lookups in lists and dashboard totals.
 	- The detail page shows an unavailable item as "Not available" or "Disposed (date)". Steps 10 and 11 can say why (in repair, listed, sold).
 	- Vitest now also runs `*.test.ts` files in `src`. They use relative imports, since the `@/` alias isn't set up for tests.
+- Step 7:
+	- Adding and editing share `src/app/purchases/_form/` (the underscore keeps it out of the routes). `PurchaseForm` takes starting values and an `onSave` function. Saved items are the `items` list, new ones are `groups`.
+	- `purchase.update` needs every saved item to be either in `items` or `removedIds`. Otherwise it refuses, so an item added in another tab can't be deleted by accident.
+	- `convex/lib/dependents.ts` has the "can this be deleted?" checks for devices, parts and tools. Reuse and extend it in later steps.
+	- Deleting is blocked by device photos and purchase receipts too. Step 9 needs a way to delete those.
+	- `updatedTime` is only set on rows that really changed.
+	- Nothing compares an item's dispose or sale date with its purchase date yet. Consider that check in steps 8 and 11, and when the purchase date is edited.
+	- When adding shadcn components, answer "no" to overwriting existing ones, since some are customized.

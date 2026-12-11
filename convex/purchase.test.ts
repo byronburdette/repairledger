@@ -215,3 +215,317 @@ describe("purchase.get", () => {
 		}
 	});
 });
+
+// A saved $100 purchase: 2 phones at $30 each, a $25 screen, a $15 heat gun.
+async function savedPurchase(t: TestConvex<typeof schema>) {
+	const purchaseId = await t.mutation(api.purchase.create, {
+		...purchase,
+		groups: [
+			{ ...phones, quantity: 2, cost: 6000, note: "cracked" },
+			{ itemType: "part", title: "Screen", quantity: 1, cost: 2500 },
+			{ itemType: "tool", title: "Heat gun", quantity: 1, cost: 1500 },
+		],
+	});
+	const { devices, parts, tools } = await allRows(t);
+	const [phone1, phone2] = devices.map((row) => ({
+		itemType: "device" as const,
+		itemId: row._id,
+		deviceType: row.type,
+		title: row.title,
+		cost: row.cost,
+		isScrap: row.isScrap,
+		note: row.note,
+	}));
+	const screen = {
+		itemType: "part" as const,
+		itemId: parts[0]._id,
+		title: "Screen",
+		cost: 2500,
+	};
+	const heatGun = {
+		itemType: "tool" as const,
+		itemId: tools[0]._id,
+		title: "Heat gun",
+		cost: 1500,
+	};
+	const unchanged = {
+		...purchase,
+		purchaseId,
+		items: [phone1, phone2, screen, heatGun],
+		removedIds: [],
+		groups: [],
+	};
+	return { purchaseId, phone1, phone2, screen, heatGun, unchanged };
+}
+
+describe("purchase.update", () => {
+	test("edits the purchase and its items", async () => {
+		const t = convexTest(schema);
+		const { purchaseId, phone1, phone2, screen, heatGun, unchanged } =
+			await savedPurchase(t);
+		await t.mutation(api.purchase.update, {
+			...unchanged,
+			title: "Phones and tools",
+			seller: "Sam",
+			cost: 11000,
+			items: [
+				{ ...phone1, cost: 4000, isScrap: true, note: undefined },
+				phone2,
+				screen,
+				{ ...heatGun, note: "Loud" },
+			],
+		});
+
+		const rows = await allRows(t);
+		expect(rows.purchases).toMatchObject([
+			{ _id: purchaseId, title: "Phones and tools", seller: "Sam" },
+		]);
+		expect(rows.purchases[0].updatedTime).toBeTypeOf("number");
+		expect(rows.devices[0]).toMatchObject({ cost: 4000, isScrap: true });
+		expect(rows.devices[0]).not.toHaveProperty("note");
+		expect(rows.devices[0].updatedTime).toBeTypeOf("number");
+		expect(rows.tools).toMatchObject([{ note: "Loud" }]);
+		// Rows that didn't change aren't marked as updated.
+		expect(rows.devices[1]).not.toHaveProperty("updatedTime");
+		expect(rows.parts[0]).not.toHaveProperty("updatedTime");
+	});
+
+	test("adds and removes items", async () => {
+		const t = convexTest(schema);
+		const { phone1, phone2, screen, heatGun, unchanged } =
+			await savedPurchase(t);
+		await t.mutation(api.purchase.update, {
+			...unchanged,
+			items: [phone1, screen],
+			removedIds: [phone2.itemId, heatGun.itemId],
+			groups: [
+				{ itemType: "part", title: "Battery", quantity: 2, cost: 4500 },
+			],
+		});
+		const rows = await allRows(t);
+		expect(rows.devices.map((row) => row._id)).toEqual([phone1.itemId]);
+		expect(rows.tools).toEqual([]);
+		expect(rows.parts.map((row) => [row.title, row.cost])).toEqual([
+			["Screen", 2500],
+			["Battery", 2250],
+			["Battery", 2250],
+		]);
+	});
+
+	test("keeps an unavailable item unavailable", async () => {
+		const t = convexTest(schema);
+		const { phone1, unchanged } = await savedPurchase(t);
+		await t.run((ctx) =>
+			ctx.db.patch("device", phone1.itemId, { isAvailable: false }),
+		);
+		await t.mutation(api.purchase.update, {
+			...unchanged,
+			items: [
+				{ ...phone1, title: "Pixel 8 Pro" },
+				...unchanged.items.slice(1),
+			],
+		});
+		const { devices } = await allRows(t);
+		expect(devices[0]).toMatchObject({
+			title: "Pixel 8 Pro",
+			isAvailable: false,
+		});
+	});
+
+	test("switches to consumable and back", async () => {
+		const t = convexTest(schema);
+		const { unchanged } = await savedPurchase(t);
+		await t.mutation(api.purchase.update, {
+			...unchanged,
+			isConsumable: true,
+			items: [],
+			removedIds: unchanged.items.map((item) => item.itemId),
+		});
+		const rows = await allRows(t);
+		expect(rows.purchases).toMatchObject([{ isConsumable: true }]);
+		expect([...rows.devices, ...rows.parts, ...rows.tools]).toEqual([]);
+
+		await t.mutation(api.purchase.update, {
+			...unchanged,
+			items: [],
+			groups: [{ ...phones, cost: 10000 }],
+		});
+		expect((await allRows(t)).devices).toHaveLength(3);
+	});
+
+	test("rejects bad edits and saves nothing", async () => {
+		const t = convexTest(schema);
+		const { phone1, phone2, screen, heatGun, unchanged } =
+			await savedPurchase(t);
+		const other = await t.mutation(api.purchase.create, {
+			...purchase,
+			groups: [{ ...phones, quantity: 1, cost: 10000 }],
+		});
+		const before = await allRows(t);
+
+		const rest = [phone2, screen, heatGun];
+		const cases: [object, RegExp][] = [
+			// The total must stay exact, whichever side changes.
+			[{ items: [{ ...phone1, cost: 2999 }, ...rest] }, /\$99\.99/],
+			[{ cost: 10001 }, /\$100\.01/],
+			[{ items: rest, removedIds: [phone1.itemId] }, /\$70\.00/],
+			[
+				{
+					items: [
+						{ ...phone1, cost: -1 },
+						{ ...phone2, cost: 6001 },
+						screen,
+						heatGun,
+					],
+				},
+				/cents/,
+			],
+			[{ items: [{ ...phone1, title: " " }, ...rest] }, /Item title/],
+			[{ items: [], removedIds: [] }, /at least one item/],
+			[{ isConsumable: true }, /can't have items/],
+			// An item left out without saying it was removed.
+			[
+				{ items: rest, cost: 7000, title: "Forgot one" },
+				/changed somewhere else/,
+			],
+			// The same item twice.
+			[
+				{ items: [phone1, phone1, screen, heatGun] },
+				/changed somewhere else/,
+			],
+			// Items of another purchase.
+			[{ purchaseId: other }, /changed somewhere else/],
+		];
+		for (const [changes, message] of cases) {
+			await expect(
+				t.mutation(api.purchase.update, { ...unchanged, ...changes }),
+			).rejects.toThrow(message);
+			expect(await allRows(t)).toEqual(before);
+		}
+	});
+
+	test("won't remove an item that's in use", async () => {
+		const t = convexTest(schema);
+		const { phone1, phone2, screen, heatGun, unchanged } =
+			await savedPurchase(t);
+		await t.run(async (ctx) => {
+			const repairId = await ctx.db.insert("repair", {
+				deviceId: phone1.itemId,
+			});
+			await ctx.db.insert("repairPart", {
+				repairId,
+				partId: screen.itemId,
+			});
+			const saleId = await ctx.db.insert("sale", {
+				market: "ebay",
+				fees: 0,
+				shippingCost: 0,
+			});
+			await ctx.db.insert("saleItem", {
+				saleId,
+				price: 1,
+				toolId: heatGun.itemId,
+			});
+			await ctx.db.insert("saleItem", {
+				saleId,
+				price: 1,
+				scrapDeviceId: phone2.itemId,
+				note: "Camera",
+			});
+		});
+		const before = await allRows(t);
+
+		for (const [item, message] of [
+			[phone1, /it has a repair/],
+			[phone2, /parts from it are in a sale/],
+			[screen, /used in a repair/],
+			[heatGun, /it's in a sale/],
+		] as const) {
+			await expect(
+				t.mutation(api.purchase.update, {
+					...unchanged,
+					cost: 10000 - item.cost,
+					items: unchanged.items.filter((other) => other !== item),
+					removedIds: [item.itemId],
+				}),
+			).rejects.toThrow(message);
+		}
+		await expect(
+			t.mutation(api.purchase.remove, {
+				purchaseId: unchanged.purchaseId,
+			}),
+		).rejects.toThrow(/can't be deleted/);
+		expect(await allRows(t)).toEqual(before);
+	});
+
+	test("checks repairs and scrap lines before changing isScrap", async () => {
+		const t = convexTest(schema);
+		const { phone1, phone2, screen, heatGun, unchanged } =
+			await savedPurchase(t);
+		await t.run(async (ctx) => {
+			await ctx.db.insert("repair", { deviceId: phone1.itemId });
+			await ctx.db.patch("device", phone2.itemId, { isScrap: true });
+			const saleId = await ctx.db.insert("sale", {
+				market: "ebay",
+				fees: 0,
+				shippingCost: 0,
+			});
+			await ctx.db.insert("saleItem", {
+				saleId,
+				price: 1,
+				scrapDeviceId: phone2.itemId,
+				note: "Camera",
+			});
+		});
+		const scrap2 = { ...phone2, isScrap: true };
+		const rest = [screen, heatGun];
+
+		await expect(
+			t.mutation(api.purchase.update, {
+				...unchanged,
+				items: [{ ...phone1, isScrap: true }, scrap2, ...rest],
+			}),
+		).rejects.toThrow(/can't be marked as scrap/);
+		await expect(
+			t.mutation(api.purchase.update, {
+				...unchanged,
+				items: [phone1, phone2, ...rest],
+			}),
+		).rejects.toThrow(/must stay marked as scrap/);
+		// Everything else about them can still change.
+		await t.mutation(api.purchase.update, {
+			...unchanged,
+			items: [{ ...phone1, title: "Renamed" }, scrap2, ...rest],
+		});
+	});
+});
+
+describe("purchase.remove", () => {
+	test("deletes the purchase with its items, and nothing else", async () => {
+		const t = convexTest(schema);
+		const other = await t.mutation(api.purchase.create, {
+			...purchase,
+			groups: [{ ...phones, cost: 10000 }],
+		});
+		const before = await allRows(t);
+		const purchaseId = await t.mutation(api.purchase.create, {
+			...purchase,
+			groups: [{ ...phones, cost: 10000 }],
+		});
+		await t.mutation(api.purchase.remove, { purchaseId });
+		expect(await allRows(t)).toEqual(before);
+		expect(before.purchases[0]._id).toBe(other);
+	});
+
+	test("is blocked while the purchase has a receipt", async () => {
+		const t = convexTest(schema);
+		const { purchaseId } = await savedPurchase(t);
+		await t.run(async (ctx) => {
+			const storageId = await ctx.storage.store(new Blob(["receipt"]));
+			await ctx.db.insert("image", { storageId, purchaseId });
+		});
+		await expect(
+			t.mutation(api.purchase.remove, { purchaseId }),
+		).rejects.toThrow(/receipts/);
+	});
+});

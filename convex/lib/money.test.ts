@@ -1,5 +1,11 @@
 import { describe, expect, test } from "vitest";
-import { formatCents, parseDollars, splitByPrice, splitEvenly } from "./money";
+import {
+	centsToInput,
+	formatCents,
+	parseDollars,
+	splitByPrice,
+	splitEvenly,
+} from "./money";
 
 const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);
 
@@ -26,7 +32,7 @@ describe("parseDollars", () => {
 
 	test("is exact for every amount from $0.00 to $2,000.00", () => {
 		for (let cents = 0; cents <= 200_000; cents++) {
-			const text = `${Math.floor(cents / 100)}.${String(cents % 100).padStart(2, "0")}`;
+			const text = centsToInput(cents);
 			if (parseDollars(text) !== cents) {
 				throw new Error(`${text} became ${parseDollars(text)}`);
 			}
@@ -39,6 +45,12 @@ test("formatCents shows dollars with 2 decimal places", () => {
 	expect(formatCents(5)).toBe("$0.05");
 	expect(formatCents(123450)).toBe("$1,234.50");
 	expect(formatCents(-1999)).toBe("-$19.99");
+});
+
+test("centsToInput writes plain dollars", () => {
+	expect(centsToInput(0)).toBe("0.00");
+	expect(centsToInput(5)).toBe("0.05");
+	expect(centsToInput(123450)).toBe("1234.50");
 });
 
 describe("splitEvenly", () => {

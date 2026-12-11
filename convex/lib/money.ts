@@ -27,6 +27,12 @@ export function formatCents(cents: number): string {
 	return dollarFormat.format(cents / 100);
 }
 
+/** Formats cents as plain text for an input: 123450 becomes "1234.50". */
+export function centsToInput(cents: number): string {
+	assertCents(cents);
+	return `${Math.floor(cents / 100)}.${String(cents % 100).padStart(2, "0")}`;
+}
+
 /**
  * Splits cents evenly, giving leftover cents to the first rows:
  * 1000 across 3 is [334, 333, 333].

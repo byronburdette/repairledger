@@ -13,16 +13,27 @@ import {
 } from "@/components/ui/native-select";
 import { Switch } from "@/components/ui/switch";
 import { deviceTypeLabels } from "@/lib/options";
+import { ApplyRemaining } from "./apply-remaining";
 import type { GroupValues, PurchaseFormReturn } from "./purchase-schema";
 
 type ItemGroupProps = {
 	form: PurchaseFormReturn;
 	index: number;
+	// Its number in the list, counting any saved items above it.
+	number: number;
+	// Offers to put the remaining amount on this item.
+	canApply: boolean;
 	// Left out for the only group, which can't be removed.
 	onRemove?: () => void;
 };
 
-export function ItemGroup({ form, index, onRemove }: ItemGroupProps) {
+export function ItemGroup({
+	form,
+	index,
+	number,
+	canApply,
+	onRemove,
+}: ItemGroupProps) {
 	const { control, register, formState } = form;
 	// Re-renders only this group when one of its values changes.
 	const group = useWatch({ control, name: `groups.${index}` });
@@ -30,23 +41,31 @@ export function ItemGroup({ form, index, onRemove }: ItemGroupProps) {
 	const id = (field: string) => `groups-${index}-${field}`;
 
 	return (
-		<Card role="group" aria-label={`Item ${index + 1}`}>
+		<Card role="group" aria-label={`Item ${number}`}>
 			<CardContent className="grid grid-cols-2 gap-5 sm:grid-cols-4">
 				<div className="col-span-full -mb-2 flex min-h-8 items-center justify-between">
 					<h3 className="text-sm font-medium text-muted-foreground">
-						Item {index + 1}
+						Item {number}
 					</h3>
-					{onRemove && (
-						<Button
-							type="button"
-							variant="ghost"
-							size="icon"
-							aria-label={`Remove item ${index + 1}`}
-							onClick={onRemove}
-						>
-							<X />
-						</Button>
-					)}
+					<div className="flex items-center gap-1">
+						{canApply && (
+							<ApplyRemaining
+								form={form}
+								name={`groups.${index}.cost`}
+							/>
+						)}
+						{onRemove && (
+							<Button
+								type="button"
+								variant="ghost"
+								size="icon"
+								aria-label={`Remove item ${number}`}
+								onClick={onRemove}
+							>
+								<X />
+							</Button>
+						)}
+					</div>
 				</div>
 
 				<FormField

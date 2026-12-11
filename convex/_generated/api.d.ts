@@ -8,6 +8,7 @@
  * @module
  */
 
+import type * as lib_dependents from "../lib/dependents.js";
 import type * as lib_money from "../lib/money.js";
 import type * as lib_validate from "../lib/validate.js";
 import type * as purchase from "../purchase.js";
@@ -19,6 +20,7 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
+  "lib/dependents": typeof lib_dependents;
   "lib/money": typeof lib_money;
   "lib/validate": typeof lib_validate;
   purchase: typeof purchase;

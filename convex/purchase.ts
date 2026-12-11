@@ -1,6 +1,18 @@
-import { ConvexError, v } from "convex/values";
-import type { Id } from "./_generated/dataModel";
-import { mutation, query } from "./_generated/server";
+import { ConvexError, v, type Infer, type ObjectType } from "convex/values";
+import type { Doc, Id } from "./_generated/dataModel";
+import {
+	mutation,
+	query,
+	type MutationCtx,
+	type QueryCtx,
+} from "./_generated/server";
+import {
+	assertDeviceUnused,
+	assertPartUnused,
+	assertToolUnused,
+	hasRepair,
+	hasScrapLines,
+} from "./lib/dependents";
 import { assertCents, formatCents, splitEvenly } from "./lib/money";
 import {
 	isDate,
@@ -10,6 +22,16 @@ import {
 	requireText,
 } from "./lib/validate";
 import { deviceType, market } from "./schema";
+
+const purchaseFields = {
+	title: v.string(),
+	market,
+	seller: v.optional(v.string()),
+	listingUrl: v.optional(v.string()),
+	cost: v.number(),
+	isConsumable: v.boolean(),
+	purchaseDate: v.string(),
+};
 
 // Fields shared by every kind of item group.
 const groupFields = {
@@ -30,6 +52,31 @@ const itemGroup = v.union(
 	v.object({
 		...groupFields,
 		itemType: v.literal("tool"),
+		note: v.optional(v.string()),
+	}),
+);
+
+// New values for an item that's already saved. Its type can't change, since
+// each type has its own table.
+const itemFields = { title: v.string(), cost: v.number() };
+const itemEdit = v.union(
+	v.object({
+		...itemFields,
+		itemType: v.literal("device"),
+		itemId: v.id("device"),
+		deviceType,
+		isScrap: v.boolean(),
+		note: v.optional(v.string()),
+	}),
+	v.object({
+		...itemFields,
+		itemType: v.literal("part"),
+		itemId: v.id("part"),
+	}),
+	v.object({
+		...itemFields,
+		itemType: v.literal("tool"),
+		itemId: v.id("tool"),
 		note: v.optional(v.string()),
 	}),
 );
@@ -77,21 +124,7 @@ export const get = query({
 			purchaseId && (await ctx.db.get("purchase", purchaseId));
 		if (!purchase) return null;
 
-		// Index order ends with creation time, so items stay in the order
-		// they were entered.
-		const devices = await ctx.db
-			.query("device")
-			.withIndex("by_purchaseId", (q) => q.eq("purchaseId", purchase._id))
-			.collect();
-		const parts = await ctx.db
-			.query("part")
-			.withIndex("by_purchaseId", (q) => q.eq("purchaseId", purchase._id))
-			.collect();
-		const tools = await ctx.db
-			.query("tool")
-			.withIndex("by_purchaseId", (q) => q.eq("purchaseId", purchase._id))
-			.collect();
-		return { purchase, devices, parts, tools };
+		return { purchase, ...(await getItems(ctx, purchase._id)) };
 	},
 });
 
@@ -99,71 +132,259 @@ export const get = query({
 // so if any check or insert fails, none of the rows are saved.
 export const create = mutation({
 	// Checked at runtime too, so a call with the wrong shape is rejected.
-	args: {
-		title: v.string(),
-		market,
-		seller: v.optional(v.string()),
-		listingUrl: v.optional(v.string()),
-		cost: v.number(),
-		isConsumable: v.boolean(),
-		purchaseDate: v.string(),
-		groups: v.array(itemGroup),
-	},
-	handler: async (ctx, { groups, ...purchase }) => {
-		assertCents(purchase.cost);
-		if (!isDate(purchase.purchaseDate)) {
-			throw new ConvexError("Purchase date isn't a valid date.");
-		}
-		const listingUrl = optionalText(purchase.listingUrl);
-		if (listingUrl && !isWebLink(listingUrl)) {
-			throw new ConvexError("Listing URL must start with https://");
-		}
-
-		if (purchase.isConsumable) {
-			if (groups.length > 0) {
-				throw new ConvexError(
-					"A consumable purchase can't have items.",
-				);
-			}
-		} else {
-			checkGroups(groups, purchase.cost);
-		}
-
-		const purchaseId = await ctx.db.insert("purchase", {
-			...purchase,
-			title: requireText(purchase.title, "Title"),
-			seller: optionalText(purchase.seller),
-			listingUrl,
-		});
-
-		for (const group of groups) {
-			const title = requireText(group.title, "Item title");
-			for (const cost of splitEvenly(group.cost, group.quantity)) {
-				const item = { purchaseId, title, cost, isAvailable: true };
-				switch (group.itemType) {
-					case "device":
-						await ctx.db.insert("device", {
-							...item,
-							type: group.deviceType,
-							isScrap: group.isScrap,
-							note: optionalText(group.note),
-						});
-						break;
-					case "part":
-						await ctx.db.insert("part", item);
-						break;
-					case "tool":
-						await ctx.db.insert("tool", {
-							...item,
-							note: optionalText(group.note),
-						});
-						break;
-				}
-			}
-		}
+	args: { ...purchaseFields, groups: v.array(itemGroup) },
+	handler: async (ctx, { groups, ...fields }) => {
+		const purchase = checkPurchase(fields);
+		checkItems(purchase, [], groups);
+		const purchaseId = await ctx.db.insert("purchase", purchase);
+		await insertGroups(ctx, purchaseId, groups);
 		return purchaseId;
 	},
 });
+
+// Saves changes to a purchase and its items in one transaction. `items` are
+// the saved items to keep, `removedIds` the ones to delete, and `groups` new
+// ones to add.
+export const update = mutation({
+	args: {
+		purchaseId: v.id("purchase"),
+		...purchaseFields,
+		items: v.array(itemEdit),
+		removedIds: v.array(
+			v.union(v.id("device"), v.id("part"), v.id("tool")),
+		),
+		groups: v.array(itemGroup),
+	},
+	handler: async (
+		ctx,
+		{ purchaseId, items, removedIds, groups, ...fields },
+	) => {
+		const saved = await ctx.db.get("purchase", purchaseId);
+		if (!saved) throw new ConvexError("This purchase was deleted.");
+
+		const purchase = checkPurchase(fields);
+		checkItems(purchase, items, groups);
+		if (isChanged(saved, purchase)) {
+			await ctx.db.patch("purchase", purchaseId, {
+				...purchase,
+				updatedTime: Date.now(),
+			});
+		}
+
+		// Each kept item is taken out of these maps, so what's left over
+		// should be exactly the removed ones.
+		const rows = await getItems(ctx, purchaseId);
+		const devices = new Map(rows.devices.map((row) => [row._id, row]));
+		const parts = new Map(rows.parts.map((row) => [row._id, row]));
+		const tools = new Map(rows.tools.map((row) => [row._id, row]));
+
+		for (const item of items) {
+			const title = requireText(item.title, "Item title");
+			const { cost } = item;
+			const updatedTime = Date.now();
+			switch (item.itemType) {
+				case "device": {
+					const row = take(devices, item.itemId);
+					const changes = {
+						title,
+						cost,
+						type: item.deviceType,
+						isScrap: item.isScrap,
+						note: optionalText(item.note),
+					};
+					await checkScrapChange(ctx, row, item.isScrap);
+					if (isChanged(row, changes)) {
+						await ctx.db.patch("device", row._id, {
+							...changes,
+							updatedTime,
+						});
+					}
+					break;
+				}
+				case "part": {
+					const row = take(parts, item.itemId);
+					const changes = { title, cost };
+					if (isChanged(row, changes)) {
+						await ctx.db.patch("part", row._id, {
+							...changes,
+							updatedTime,
+						});
+					}
+					break;
+				}
+				case "tool": {
+					const row = take(tools, item.itemId);
+					const changes = {
+						title,
+						cost,
+						note: optionalText(item.note),
+					};
+					if (isChanged(row, changes)) {
+						await ctx.db.patch("tool", row._id, {
+							...changes,
+							updatedTime,
+						});
+					}
+					break;
+				}
+			}
+		}
+
+		// Never delete an item just because the form didn't mention it: it
+		// could have been added in another tab.
+		const removed = new Set<string>(removedIds);
+		const leftover = [...devices.keys(), ...parts.keys(), ...tools.keys()];
+		if (
+			leftover.length !== removed.size ||
+			!leftover.every((id) => removed.has(id))
+		) {
+			throw itemsChanged();
+		}
+		await deleteItems(ctx, {
+			devices: [...devices.values()],
+			parts: [...parts.values()],
+			tools: [...tools.values()],
+		});
+
+		await insertGroups(ctx, purchaseId, groups);
+	},
+});
+
+// Deletes a purchase and its items, unless something depends on any of them.
+export const remove = mutation({
+	args: { purchaseId: v.id("purchase") },
+	handler: async (ctx, { purchaseId }) => {
+		const purchase = await ctx.db.get("purchase", purchaseId);
+		if (!purchase) throw new ConvexError("This purchase was deleted.");
+
+		const image = await ctx.db
+			.query("image")
+			.withIndex("by_purchaseId", (q) => q.eq("purchaseId", purchaseId))
+			.first();
+		if (image) {
+			throw new ConvexError(
+				"This purchase can't be deleted: it has receipts.",
+			);
+		}
+		await deleteItems(ctx, await getItems(ctx, purchaseId));
+		await ctx.db.delete("purchase", purchaseId);
+	},
+});
+
+type Items = {
+	devices: Doc<"device">[];
+	parts: Doc<"part">[];
+	tools: Doc<"tool">[];
+};
+
+// Index order ends with creation time, so items stay in the order they were
+// entered.
+async function getItems(
+	ctx: QueryCtx,
+	purchaseId: Id<"purchase">,
+): Promise<Items> {
+	const devices = await ctx.db
+		.query("device")
+		.withIndex("by_purchaseId", (q) => q.eq("purchaseId", purchaseId))
+		.collect();
+	const parts = await ctx.db
+		.query("part")
+		.withIndex("by_purchaseId", (q) => q.eq("purchaseId", purchaseId))
+		.collect();
+	const tools = await ctx.db
+		.query("tool")
+		.withIndex("by_purchaseId", (q) => q.eq("purchaseId", purchaseId))
+		.collect();
+	return { devices, parts, tools };
+}
+
+// Adds one row per unit, splitting each group's cost across its units.
+async function insertGroups(
+	ctx: MutationCtx,
+	purchaseId: Id<"purchase">,
+	groups: Infer<typeof itemGroup>[],
+) {
+	for (const group of groups) {
+		const title = requireText(group.title, "Item title");
+		for (const cost of splitEvenly(group.cost, group.quantity)) {
+			const item = { purchaseId, title, cost, isAvailable: true };
+			switch (group.itemType) {
+				case "device":
+					await ctx.db.insert("device", {
+						...item,
+						type: group.deviceType,
+						isScrap: group.isScrap,
+						note: optionalText(group.note),
+					});
+					break;
+				case "part":
+					await ctx.db.insert("part", item);
+					break;
+				case "tool":
+					await ctx.db.insert("tool", {
+						...item,
+						note: optionalText(group.note),
+					});
+					break;
+			}
+		}
+	}
+}
+
+async function deleteItems(ctx: MutationCtx, items: Items) {
+	for (const device of items.devices) {
+		await assertDeviceUnused(ctx, device);
+		await ctx.db.delete("device", device._id);
+	}
+	for (const part of items.parts) {
+		await assertPartUnused(ctx, part);
+		await ctx.db.delete("part", part._id);
+	}
+	for (const tool of items.tools) {
+		await assertToolUnused(ctx, tool);
+		await ctx.db.delete("tool", tool._id);
+	}
+}
+
+// A scrap device can't have a repair, and a device with scrap lines must stay
+// scrap.
+async function checkScrapChange(
+	ctx: QueryCtx,
+	device: Doc<"device">,
+	isScrap: boolean,
+) {
+	if (isScrap && !device.isScrap && (await hasRepair(ctx, device))) {
+		throw new ConvexError(
+			`"${device.title}" can't be marked as scrap: it has a repair.`,
+		);
+	}
+	if (!isScrap && device.isScrap && (await hasScrapLines(ctx, device))) {
+		throw new ConvexError(
+			`"${device.title}" must stay marked as scrap: parts from it are in a sale.`,
+		);
+	}
+}
+
+/** Removes a row from the map and returns it. */
+function take<Key, Row>(rows: Map<Key, Row>, id: Key): Row {
+	const row = rows.get(id);
+	if (row === undefined) throw itemsChanged();
+	rows.delete(id);
+	return row;
+}
+
+function itemsChanged() {
+	return new ConvexError(
+		"This purchase's items were changed somewhere else. Reload the page and try again.",
+	);
+}
+
+/** True if any of the new values differs from the saved row. */
+function isChanged<Row extends object>(row: Row, changes: Partial<Row>) {
+	return (Object.keys(changes) as (keyof Row)[]).some(
+		(key) => row[key] !== changes[key],
+	);
+}
 
 function countByPurchase(items: { purchaseId: Id<"purchase"> }[]) {
 	const counts = new Map<Id<"purchase">, number>();
@@ -173,15 +394,47 @@ function countByPurchase(items: { purchaseId: Id<"purchase"> }[]) {
 	return counts;
 }
 
-function checkGroups(
+type PurchaseFields = ObjectType<typeof purchaseFields>;
+
+/** Checks a purchase's own fields, and returns them tidied up for saving. */
+function checkPurchase(purchase: PurchaseFields) {
+	assertCents(purchase.cost);
+	if (!isDate(purchase.purchaseDate)) {
+		throw new ConvexError("Purchase date isn't a valid date.");
+	}
+	const listingUrl = optionalText(purchase.listingUrl);
+	if (listingUrl && !isWebLink(listingUrl)) {
+		throw new ConvexError("Listing URL must start with https://");
+	}
+	return {
+		...purchase,
+		title: requireText(purchase.title, "Title"),
+		seller: optionalText(purchase.seller),
+		listingUrl,
+	};
+}
+
+/** Checks that saved items plus new groups add up to the purchase's cost. */
+function checkItems(
+	purchase: PurchaseFields,
+	items: { cost: number }[],
 	groups: { quantity: number; cost: number }[],
-	purchaseCost: number,
 ) {
-	if (groups.length === 0) {
+	if (purchase.isConsumable) {
+		if (items.length + groups.length > 0) {
+			throw new ConvexError("A consumable purchase can't have items.");
+		}
+		return;
+	}
+	if (items.length + groups.length === 0) {
 		throw new ConvexError("Add at least one item.");
 	}
-	let units = 0;
+	let units = items.length;
 	let total = 0;
+	for (const { cost } of items) {
+		assertCents(cost);
+		total += cost;
+	}
 	for (const { quantity, cost } of groups) {
 		if (!Number.isSafeInteger(quantity) || quantity < 1) {
 			throw new ConvexError("Quantity must be at least 1.");
@@ -193,9 +446,9 @@ function checkGroups(
 	if (units > maxUnits) {
 		throw new ConvexError(`A purchase can have at most ${maxUnits} units.`);
 	}
-	if (total !== purchaseCost) {
+	if (total !== purchase.cost) {
 		throw new ConvexError(
-			`Item costs add up to ${formatCents(total)}, but the purchase cost ${formatCents(purchaseCost)}.`,
+			`Item costs add up to ${formatCents(total)}, but the purchase cost ${formatCents(purchase.cost)}.`,
 		);
 	}
 }

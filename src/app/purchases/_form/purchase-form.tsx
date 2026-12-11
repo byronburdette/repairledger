@@ -1,10 +1,8 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useMutation } from "convex/react";
 import { Plus } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import {
 	Controller,
@@ -14,7 +12,6 @@ import {
 	type Resolver,
 } from "react-hook-form";
 import { toast } from "sonner";
-import { api } from "@convex/_generated/api";
 import { FormField } from "@/components/form-field";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -34,18 +31,32 @@ import { today } from "@/lib/dates";
 import { errorMessage } from "@/lib/errors";
 import { marketLabels } from "@/lib/options";
 import { ItemGroup } from "./item-group";
-import { emptyGroup, emptyPurchase, purchaseSchema } from "./purchase-schema";
+import { emptyGroup, purchaseSchema } from "./purchase-schema";
 import type { PurchaseOutput, PurchaseValues } from "./purchase-schema";
 import { SaveBar } from "./save-bar";
+import { SavedItem } from "./saved-item";
 
-export function PurchaseForm() {
-	const router = useRouter();
-	const createPurchase = useMutation(api.purchase.create);
+type PurchaseFormProps = {
+	// What the inputs start with. Later changes to this prop are ignored.
+	initialValues: PurchaseValues;
+	saveLabel: string;
+	cancelHref: string;
+	// Saves the checked values. An error it throws is shown to the user.
+	onSave: (purchase: PurchaseOutput) => Promise<void>;
+};
 
+// The form for both adding and editing. It only handles the inputs: the
+// component using it passes in the starting values and what saving does.
+export function PurchaseForm({
+	initialValues,
+	saveLabel,
+	cancelHref,
+	onSave,
+}: PurchaseFormProps) {
 	// React Hook Form keeps the input values outside React's own state, so
 	// typing in one field doesn't re-render the whole form.
 	const form = useForm<PurchaseValues, unknown, PurchaseOutput>({
-		defaultValues: emptyPurchase,
+		defaultValues: initialValues,
 		// The schema is a union of two shapes, while the form has one shape
 		// with a true/false switch. The cast tells TypeScript they match.
 		resolver: zodResolver(purchaseSchema) as Resolver<
@@ -54,8 +65,9 @@ export function PurchaseForm() {
 			PurchaseOutput
 		>,
 	});
-	const { control, register, setValue } = form;
+	const { control, register, getValues, setValue } = form;
 	const { errors, isSubmitting } = form.formState;
+	const items = useFieldArray({ control, name: "items" });
 	const groups = useFieldArray({ control, name: "groups" });
 
 	// React pattern: an "effect" runs in the browser after the page appears.
@@ -63,21 +75,25 @@ export function PurchaseForm() {
 	// today is. The [] list means "run once"; normally it names the values
 	// that should make the effect run again.
 	useEffect(() => {
-		setValue("purchaseDate", today());
-	}, [setValue]);
+		if (!getValues("purchaseDate")) setValue("purchaseDate", today());
+	}, [getValues, setValue]);
 
 	// Only runs once every check in purchaseSchema has passed.
 	const onSubmit = form.handleSubmit(async (purchase) => {
 		try {
-			await createPurchase(purchase);
-			toast.success(`Saved "${purchase.title}"`);
-			router.push("/purchases");
+			await onSave(purchase);
 		} catch (error) {
 			toast.error(errorMessage(error));
 		}
 	});
 
 	const isConsumable = useWatch({ control, name: "isConsumable" });
+	const savedCount = initialValues.items.length;
+	const deletedCount = isConsumable
+		? savedCount
+		: savedCount - items.fields.length;
+	// The last item can't be removed, only replaced.
+	const canRemove = items.fields.length + groups.fields.length > 1;
 
 	return (
 		<form onSubmit={onSubmit} noValidate className="flex flex-col gap-6">
@@ -196,6 +212,19 @@ export function PurchaseForm() {
 					<h2 id="items" className="text-lg font-semibold">
 						Items
 					</h2>
+					{items.fields.map((field, index) => (
+						<SavedItem
+							key={field.id}
+							form={form}
+							index={index}
+							itemType={field.itemType}
+							onRemove={
+								canRemove
+									? () => items.remove(index)
+									: undefined
+							}
+						/>
+					))}
 					{/* field.id is a stable key, so removing a group from the
 					    middle doesn't mix up the inputs of the others. */}
 					{groups.fields.map((field, index) => (
@@ -203,8 +232,10 @@ export function PurchaseForm() {
 							key={field.id}
 							form={form}
 							index={index}
+							number={items.fields.length + index + 1}
+							canApply={savedCount > 0}
 							onRemove={
-								groups.fields.length > 1
+								canRemove
 									? () => groups.remove(index)
 									: undefined
 							}
@@ -226,9 +257,20 @@ export function PurchaseForm() {
 				</section>
 			)}
 
-			<SaveBar control={control} isSubmitting={isSubmitting}>
+			{deletedCount > 0 && (
+				<p role="status" className="text-sm text-destructive">
+					Saving will delete {deletedCount}{" "}
+					{deletedCount === 1 ? "item" : "items"} from this purchase.
+				</p>
+			)}
+
+			<SaveBar
+				control={control}
+				isSubmitting={isSubmitting}
+				saveLabel={saveLabel}
+			>
 				<Button asChild variant="ghost" size="lg">
-					<Link href="/purchases">Cancel</Link>
+					<Link href={cancelHref}>Cancel</Link>
 				</Button>
 			</SaveBar>
 		</form>

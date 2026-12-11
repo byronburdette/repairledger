@@ -1,22 +1,30 @@
 "use client";
 
 import { useQuery } from "convex/react";
-import type { FunctionReturnType } from "convex/server";
-import { ArrowLeft, ExternalLink } from "lucide-react";
+import { ArrowLeft, ExternalLink, Pencil } from "lucide-react";
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { api } from "@convex/_generated/api";
 import { formatCents } from "@convex/lib/money";
 import { EmptyState } from "@/components/empty-state";
 import { PageHeader } from "@/components/page-header";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { formatDate } from "@/lib/dates";
 import { deviceTypeLabels, marketLabels } from "@/lib/options";
+import type { LoadedPurchase } from "../_form/purchase-schema";
+import { DeletePurchase } from "./delete-purchase";
 import { ItemSection } from "./item-section";
+import { PurchaseNotFound } from "./purchase-not-found";
 
 export function PurchaseDetail({ purchaseId }: { purchaseId: string }) {
 	// undefined while loading, null when there's no such purchase.
 	const result = useQuery(api.purchase.get, { purchaseId });
+
+	// React pattern: "lifting state up". DeletePurchase sets this, but it lives
+	// here because this component needs it too: the query returns null as soon
+	// as the purchase is gone, just before the list opens.
+	const [isDeleting, setIsDeleting] = useState(false);
 
 	return (
 		<>
@@ -26,31 +34,41 @@ export function PurchaseDetail({ purchaseId }: { purchaseId: string }) {
 			>
 				<ArrowLeft aria-hidden className="size-4" /> Purchases
 			</Link>
-			{result === undefined ? (
-				<p className="text-sm text-muted-foreground">Loading…</p>
+			{result === undefined || (result === null && isDeleting) ? (
+				<p className="text-sm text-muted-foreground">
+					{isDeleting ? "Deleting…" : "Loading…"}
+				</p>
 			) : result === null ? (
-				<>
-					<PageHeader title="Purchase not found" />
-					<EmptyState>
-						This purchase doesn&apos;t exist. It may have been
-						deleted.
-					</EmptyState>
-				</>
+				<PurchaseNotFound />
 			) : (
-				<PurchaseView {...result} />
+				<>
+					<PurchaseView {...result} />
+					<div className="mt-8 flex">
+						<DeletePurchase
+							purchase={result.purchase}
+							isDeleting={isDeleting}
+							setIsDeleting={setIsDeleting}
+						/>
+					</div>
+				</>
 			)}
 		</>
 	);
 }
 
-// The type of a loaded purchase, taken from what the query returns, so it
-// can't drift from the server code.
-type LoadedPurchase = NonNullable<FunctionReturnType<typeof api.purchase.get>>;
-
 function PurchaseView({ purchase, devices, parts, tools }: LoadedPurchase) {
 	return (
 		<>
-			<PageHeader title={purchase.title} />
+			<PageHeader
+				title={purchase.title}
+				actions={
+					<Button asChild variant="outline" size="lg">
+						<Link href={`/purchases/${purchase._id}/edit`}>
+							<Pencil /> Edit
+						</Link>
+					</Button>
+				}
+			/>
 			<div className="flex flex-col gap-6">
 				<Card>
 					<CardContent>

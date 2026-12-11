@@ -1,6 +1,9 @@
+import type { FunctionReturnType } from "convex/server";
 import type { UseFormReturn } from "react-hook-form";
 import { z } from "zod";
-import { parseDollars } from "@convex/lib/money";
+import type { api } from "@convex/_generated/api";
+import type { Id } from "@convex/_generated/dataModel";
+import { centsToInput, parseDollars } from "@convex/lib/money";
 import { isDate, isWebLink, maxUnits } from "@convex/lib/validate";
 import {
 	deviceTypeLabels,
@@ -74,26 +77,71 @@ const group = groupInput
 		}
 	});
 
+// What the inputs of one already saved item hold. Its type can't change.
+const itemInput = z.object({
+	itemType: z.enum(["device", "part", "tool"]),
+	itemId: z.string(),
+	deviceType: z.enum(Object.keys(deviceTypeLabels) as DeviceType[]),
+	isScrap: z.boolean(),
+	title: z.string(),
+	cost: z.string(),
+	note: z.string(),
+});
+
+const item = itemInput
+	.extend({ title: requiredText, cost: dollars, note: optionalText })
+	.transform(({ itemType, itemId, deviceType, isScrap, note, ...shared }) => {
+		// The casts are safe because itemValues() below takes each ID from
+		// a row of the matching table.
+		switch (itemType) {
+			case "device":
+				return {
+					...shared,
+					itemType,
+					itemId: itemId as Id<"device">,
+					deviceType,
+					isScrap,
+					note,
+				};
+			case "tool":
+				return {
+					...shared,
+					itemType,
+					itemId: itemId as Id<"tool">,
+					note,
+				};
+			case "part":
+				return {
+					...shared,
+					itemType,
+					itemId: itemId as Id<"part">,
+				};
+		}
+	});
+
 export const purchaseSchema = z.discriminatedUnion("isConsumable", [
 	z.object({
 		...purchaseFields,
 		isConsumable: z.literal(true),
-		// Item groups are hidden for consumables, so ignore what's in them.
+		// Items are hidden for consumables, so ignore what's in them.
+		items: z.array(itemInput).transform(() => []),
 		groups: z.array(groupInput).transform(() => []),
 	}),
 	z.object({
 		...purchaseFields,
 		isConsumable: z.literal(false),
-		groups: z.array(group).min(1),
+		items: z.array(item), // already saved ones, when editing
+		groups: z.array(group), // new ones to add
 	}),
 ]);
 
 export type GroupValues = z.input<typeof groupInput>;
+export type ItemValues = z.input<typeof itemInput>;
 
 // What the form's inputs hold while it's being filled in.
 export type PurchaseValues = {
 	[key in keyof typeof purchaseFields]: z.input<(typeof purchaseFields)[key]>;
-} & { isConsumable: boolean; groups: GroupValues[] };
+} & { isConsumable: boolean; items: ItemValues[]; groups: GroupValues[] };
 
 // What comes out when every check passes, ready to save.
 export type PurchaseOutput = z.output<typeof purchaseSchema>;
@@ -122,5 +170,59 @@ export const emptyPurchase: PurchaseValues = {
 	cost: "",
 	purchaseDate: "",
 	isConsumable: false,
+	items: [],
 	groups: [emptyGroup],
 };
+
+export type LoadedPurchase = NonNullable<
+	FunctionReturnType<typeof api.purchase.get>
+>;
+
+/** Turns a saved purchase into text for the form's inputs. */
+export function purchaseValues(loaded: LoadedPurchase): PurchaseValues {
+	const { purchase, devices, parts, tools } = loaded;
+	return {
+		title: purchase.title,
+		market: purchase.market,
+		seller: purchase.seller ?? "",
+		listingUrl: purchase.listingUrl ?? "",
+		cost: centsToInput(purchase.cost),
+		purchaseDate: purchase.purchaseDate,
+		isConsumable: purchase.isConsumable,
+		items: [
+			...devices.map((row) => ({
+				...itemValues(row),
+				itemType: "device" as const,
+				deviceType: row.type,
+				isScrap: row.isScrap,
+			})),
+			...parts.map((row) => ({
+				...itemValues(row),
+				itemType: "part" as const,
+			})),
+			...tools.map((row) => ({
+				...itemValues(row),
+				itemType: "tool" as const,
+			})),
+		],
+		// Ready in case a consumable is switched to having items.
+		groups: purchase.isConsumable ? [emptyGroup] : [],
+	};
+}
+
+function itemValues(row: {
+	_id: string;
+	title: string;
+	cost: number;
+	note?: string;
+}) {
+	return {
+		itemId: row._id,
+		title: row.title,
+		cost: centsToInput(row.cost),
+		note: row.note ?? "",
+		// Only used for devices, which replace them.
+		deviceType: "other" as const,
+		isScrap: false,
+	};
+}
