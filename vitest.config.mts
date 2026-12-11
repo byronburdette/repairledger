@@ -2,7 +2,7 @@ import { defineConfig } from "vitest/config";
 
 export default defineConfig({
 	test: {
-		include: ["convex/**/*.test.ts"],
+		include: ["{convex,src}/**/*.test.ts"],
 		// Matches the environment Convex runs functions in.
 		environment: "edge-runtime",
 		// Lets convex-test find the functions in convex/ by itself.

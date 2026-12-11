@@ -138,3 +138,80 @@ test("purchase.list shows the newest purchase date first", async () => {
 		"2025-06-01",
 	]);
 });
+
+test("purchase.list counts each purchase's own items", async () => {
+	const t = convexTest(schema);
+	await t.mutation(api.purchase.create, {
+		...purchase,
+		title: "Mixed",
+		purchaseDate: "2026-12-03",
+		groups: [
+			{ ...phones, quantity: 2, cost: 9000 },
+			{ itemType: "part", title: "Screen", quantity: 3, cost: 1000 },
+		],
+	});
+	await t.mutation(api.purchase.create, {
+		...purchase,
+		title: "Tool",
+		purchaseDate: "2026-12-02",
+		groups: [
+			{ itemType: "tool", title: "Heat gun", quantity: 1, cost: 10000 },
+		],
+	});
+	await t.mutation(api.purchase.create, {
+		...purchase,
+		title: "Solder",
+		isConsumable: true,
+		groups: [],
+	});
+
+	const list = await t.query(api.purchase.list);
+	expect(list.map((row) => [row.title, row.itemCounts])).toEqual([
+		["Mixed", { device: 2, part: 3, tool: 0 }],
+		["Tool", { device: 0, part: 0, tool: 1 }],
+		["Solder", { device: 0, part: 0, tool: 0 }],
+	]);
+});
+
+describe("purchase.get", () => {
+	test("returns the purchase with only its own items, in order", async () => {
+		const t = convexTest(schema);
+		const purchaseId = await t.mutation(api.purchase.create, {
+			...purchase,
+			groups: [
+				{ ...phones, cost: 1000 },
+				{ itemType: "part", title: "Screen", quantity: 1, cost: 9000 },
+			],
+		});
+		await t.mutation(api.purchase.create, {
+			...purchase,
+			groups: [{ ...phones, title: "Other", cost: 10000 }],
+		});
+
+		const result = await t.query(api.purchase.get, { purchaseId });
+		expect(result?.purchase._id).toBe(purchaseId);
+		expect(result?.devices.map((row) => [row.title, row.cost])).toEqual([
+			["Pixel 8", 334],
+			["Pixel 8", 333],
+			["Pixel 8", 333],
+		]);
+		expect(result?.parts).toMatchObject([{ title: "Screen", cost: 9000 }]);
+		expect(result?.tools).toEqual([]);
+	});
+
+	test("returns null for a bad, deleted or wrong-table ID", async () => {
+		const t = convexTest(schema);
+		const purchaseId = await t.mutation(api.purchase.create, {
+			...purchase,
+			groups: [{ ...phones, cost: 10000 }],
+		});
+		const { devices } = await allRows(t);
+		await t.run((ctx) => ctx.db.delete("purchase", purchaseId));
+
+		for (const id of ["nonsense", purchaseId, devices[0]._id]) {
+			expect(
+				await t.query(api.purchase.get, { purchaseId: id }),
+			).toBeNull();
+		}
+	});
+});

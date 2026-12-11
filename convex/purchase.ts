@@ -1,4 +1,5 @@
 import { ConvexError, v } from "convex/values";
+import type { Id } from "./_generated/dataModel";
 import { mutation, query } from "./_generated/server";
 import { assertCents, formatCents, splitEvenly } from "./lib/money";
 import {
@@ -33,15 +34,64 @@ const itemGroup = v.union(
 	}),
 );
 
+// Every purchase with how many devices, parts and tools it has. In SQL this
+// would be a LEFT JOIN with GROUP BY. Convex has neither, so the query reads
+// the rows and counts them in code. useQuery re-runs it when any row it read
+// changes, so the counts are always current.
+//
+// It reads each item table once instead of once per purchase, because Convex
+// limits how many lookups a query can do (4,096) as well as rows (32,000).
 export const list = query({
 	args: {},
 	handler: async (ctx) => {
 		// Like ORDER BY purchaseDate DESC, using the index for the order.
-		return await ctx.db
+		const purchases = await ctx.db
 			.query("purchase")
 			.withIndex("by_purchaseDate")
 			.order("desc")
 			.collect();
+
+		const devices = countByPurchase(await ctx.db.query("device").collect());
+		const parts = countByPurchase(await ctx.db.query("part").collect());
+		const tools = countByPurchase(await ctx.db.query("tool").collect());
+
+		return purchases.map((purchase) => ({
+			...purchase,
+			itemCounts: {
+				device: devices.get(purchase._id) ?? 0,
+				part: parts.get(purchase._id) ?? 0,
+				tool: tools.get(purchase._id) ?? 0,
+			},
+		}));
+	},
+});
+
+// One purchase with all its items, or null if it doesn't exist.
+export const get = query({
+	// A plain string, because it comes from the page's URL and could be
+	// anything. v.id("purchase") would throw on a mistyped address.
+	args: { purchaseId: v.string() },
+	handler: async (ctx, args) => {
+		const purchaseId = ctx.db.normalizeId("purchase", args.purchaseId);
+		const purchase =
+			purchaseId && (await ctx.db.get("purchase", purchaseId));
+		if (!purchase) return null;
+
+		// Index order ends with creation time, so items stay in the order
+		// they were entered.
+		const devices = await ctx.db
+			.query("device")
+			.withIndex("by_purchaseId", (q) => q.eq("purchaseId", purchase._id))
+			.collect();
+		const parts = await ctx.db
+			.query("part")
+			.withIndex("by_purchaseId", (q) => q.eq("purchaseId", purchase._id))
+			.collect();
+		const tools = await ctx.db
+			.query("tool")
+			.withIndex("by_purchaseId", (q) => q.eq("purchaseId", purchase._id))
+			.collect();
+		return { purchase, devices, parts, tools };
 	},
 });
 
@@ -114,6 +164,14 @@ export const create = mutation({
 		return purchaseId;
 	},
 });
+
+function countByPurchase(items: { purchaseId: Id<"purchase"> }[]) {
+	const counts = new Map<Id<"purchase">, number>();
+	for (const { purchaseId } of items) {
+		counts.set(purchaseId, (counts.get(purchaseId) ?? 0) + 1);
+	}
+	return counts;
+}
 
 function checkGroups(
 	groups: { quantity: number; cost: number }[],
