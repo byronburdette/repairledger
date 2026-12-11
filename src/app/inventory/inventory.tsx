@@ -5,7 +5,7 @@ import { useState } from "react";
 import { api } from "@convex/_generated/api";
 import { formatCents } from "@convex/lib/money";
 import { EmptyState } from "@/components/empty-state";
-import { filterItems, noFilters, type Filters } from "./filter-items";
+import { filterItems, noFilters, type Filters } from "@/lib/filter-items";
 import { InventoryFilters } from "./inventory-filters";
 import { InventoryRow } from "./inventory-row";
 

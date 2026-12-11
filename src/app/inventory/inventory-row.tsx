@@ -1,10 +1,10 @@
-import Link from "next/link";
 import { formatCents } from "@convex/lib/money";
 import { DevicePhotosButton } from "@/components/images/device-photos-button";
+import { TextLink } from "@/components/text-link";
 import { formatDate } from "@/lib/dates";
 import { deviceTypeLabels, itemTypeLabels } from "@/lib/options";
 import { DisposeButton, UndoDisposeButton } from "./dispose-buttons";
-import type { InventoryItem } from "./filter-items";
+import type { InventoryItem } from "@/lib/filter-items";
 
 export function InventoryRow({ item }: { item: InventoryItem }) {
 	const details = [
@@ -26,12 +26,9 @@ export function InventoryRow({ item }: { item: InventoryItem }) {
 					<p className="mt-1 text-sm">{item.note}</p>
 				)}
 				<p className="mt-1 text-sm text-muted-foreground">
-					<Link
-						href={`/purchases/${item.purchase._id}`}
-						className="rounded-sm underline underline-offset-4 outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
-					>
+					<TextLink href={`/purchases/${item.purchase._id}`}>
 						{item.purchase.title}
-					</Link>
+					</TextLink>
 					{" · "}
 					{formatDate(item.purchase.purchaseDate)}
 				</p>

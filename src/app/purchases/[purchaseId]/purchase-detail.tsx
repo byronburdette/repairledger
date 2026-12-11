@@ -1,12 +1,15 @@
 "use client";
 
-import { useQuery } from "convex/react";
-import { ArrowLeft, ExternalLink, Pencil } from "lucide-react";
+import { useMutation, useQuery } from "convex/react";
+import { ExternalLink, Pencil } from "lucide-react";
 import Link from "next/link";
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { api } from "@convex/_generated/api";
 import { formatCents } from "@convex/lib/money";
+import { BackLink } from "@/components/back-link";
+import { DeleteButton } from "@/components/delete-button";
 import { EmptyState } from "@/components/empty-state";
+import { Fact } from "@/components/fact";
 import { DevicePhotosButton } from "@/components/images/device-photos-button";
 import { ImageGallery } from "@/components/images/image-gallery";
 import { PageHeader } from "@/components/page-header";
@@ -15,27 +18,22 @@ import { Card, CardContent } from "@/components/ui/card";
 import { formatDate } from "@/lib/dates";
 import { deviceTypeLabels, marketLabels } from "@/lib/options";
 import type { LoadedPurchase } from "../_form/purchase-schema";
-import { DeletePurchase } from "./delete-purchase";
 import { ItemSection } from "./item-section";
 import { PurchaseNotFound } from "./purchase-not-found";
 
 export function PurchaseDetail({ purchaseId }: { purchaseId: string }) {
 	// undefined while loading, null when there's no such purchase.
 	const result = useQuery(api.purchase.get, { purchaseId });
+	const deletePurchase = useMutation(api.purchase.remove);
 
-	// React pattern: "lifting state up". DeletePurchase sets this, but it lives
+	// React pattern: "lifting state up". DeleteButton sets this, but it lives
 	// here because this component needs it too: the query returns null as soon
 	// as the purchase is gone, just before the list opens.
 	const [isDeleting, setIsDeleting] = useState(false);
 
 	return (
 		<>
-			<Link
-				href="/purchases"
-				className="mb-2 inline-flex h-10 items-center gap-1.5 rounded-sm text-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
-			>
-				<ArrowLeft aria-hidden className="size-4" /> Purchases
-			</Link>
+			<BackLink href="/purchases">Purchases</BackLink>
 			{result === undefined || (result === null && isDeleting) ? (
 				<p className="text-sm text-muted-foreground">
 					{isDeleting ? "Deleting…" : "Loading…"}
@@ -46,10 +44,18 @@ export function PurchaseDetail({ purchaseId }: { purchaseId: string }) {
 				<>
 					<PurchaseView {...result} />
 					<div className="mt-8 flex">
-						<DeletePurchase
-							purchase={result.purchase}
+						<DeleteButton
+							label="purchase"
+							title={result.purchase.title}
+							description={`This permanently deletes "${result.purchase.title}"${result.purchase.isConsumable ? "" : " and all its items"}.`}
+							listHref="/purchases"
 							isDeleting={isDeleting}
 							setIsDeleting={setIsDeleting}
+							onDelete={() =>
+								deletePurchase({
+									purchaseId: result.purchase._id,
+								})
+							}
 						/>
 					</div>
 				</>
@@ -74,7 +80,6 @@ function PurchaseView({ purchase, devices, parts, tools }: LoadedPurchase) {
 			<div className="flex flex-col gap-6">
 				<Card>
 					<CardContent>
-						{/* dl/dt/dd is HTML's list of labels and values. */}
 						<dl className="grid grid-cols-2 gap-x-4 gap-y-5 sm:grid-cols-3">
 							<Fact label="Total cost">
 								<span className="font-medium tabular-nums">
@@ -151,14 +156,5 @@ function PurchaseView({ purchase, devices, parts, tools }: LoadedPurchase) {
 				</section>
 			</div>
 		</>
-	);
-}
-
-function Fact({ label, children }: { label: string; children: ReactNode }) {
-	return (
-		<div className="min-w-0">
-			<dt className="text-sm text-muted-foreground">{label}</dt>
-			<dd className="mt-0.5 text-base wrap-anywhere">{children}</dd>
-		</div>
 	);
 }

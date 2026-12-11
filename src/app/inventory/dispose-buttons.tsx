@@ -18,7 +18,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { today } from "@/lib/dates";
 import { errorMessage } from "@/lib/errors";
-import type { InventoryItem } from "./filter-items";
+import type { InventoryItem } from "@/lib/filter-items";
 
 export function DisposeButton({ item }: { item: InventoryItem }) {
 	return (

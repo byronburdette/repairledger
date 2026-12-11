@@ -1,6 +1,6 @@
 # Repair Ledger: Build Plan
 
-Status: **approved 2026-12-09**. Next: step 10.
+Status: **approved 2026-12-09**. Next: step 11.
 
 [SPEC.md](SPEC.md) says what to build. This file tracks the order and progress. Each step ends with something to test, a tick here, a line under "Session notes" if a later session needs to know something, and a commit.
 
@@ -45,7 +45,7 @@ No library is needed for the PWA manifest (built into Next.js), CSV export or da
 
 ### Repairs and sales
 
-- [ ] **10. Repairs.** Create and delete a repair, add and remove parts, notes and images, and see its cost. Status shows Pending for now.
+- [x] **10. Repairs.** Create and delete a repair, add and remove parts, notes and images, and see its cost. Status shows Pending for now.
 	- Test: the device and its parts leave the available list, and return when the repair is deleted.
 - [ ] **11. Create a sale.** Form with all five line types, fees, shipping and an optional sale date.
 	- Test: make a sale with several line types and confirm its items no longer appear in the pickers.
@@ -100,7 +100,7 @@ No library is needed for the PWA manifest (built into Next.js), CSV export or da
 - Step 6:
 	- `purchase.get` takes the ID as plain text from the URL and returns null if there's no such purchase. Reuse this pattern for repair and sale pages.
 	- `purchase.list` reads each item table once and counts in code. Convex allows 4,096 lookups and 32,000 rows per query, so avoid per-row lookups in lists and dashboard totals.
-	- The detail page shows an unavailable item as "Not available" or "Disposed (date)". Steps 10 and 11 can say why (in repair, listed, sold).
+	- The detail page links an item to its repair ("In a repair"). Step 11 can do the same for listed and sold items, which show as "Not available" until then.
 	- Vitest now also runs `*.test.ts` files in `src`. They use relative imports, since the `@/` alias isn't set up for tests.
 - Step 7:
 	- Adding and editing share `src/app/purchases/_form/` (the underscore keeps it out of the routes). `PurchaseForm` takes starting values and an `onSave` function. Saved items are the `items` list, new ones are `groups`.
@@ -118,6 +118,12 @@ No library is needed for the PWA manifest (built into Next.js), CSV export or da
 	- Inventory filters run in the browser and reset when you leave the page. The total above the list is the cost of the items shown, not the spec's inventory value.
 - Step 9:
 	- `image.add` takes the file's bytes and saves the file and its row in one transaction, instead of the usual upload URL. Convex limits a call to 16 MB, so images are limited to 10 MB (`convex/lib/image.ts`).
-	- `ImageGallery` (`src/components/images/`) takes an `owner`: a device, repair or purchase. Step 10 can use `<ImageGallery owner={{ repairId }} label="photo" />`.
-	- Step 10 also has to block deleting a repair that has images, as `lib/dependents.ts` does for devices.
+	- `ImageGallery` (`src/components/images/`) takes an `owner`: a device, repair or purchase. The repair page uses it too.
 	- Original files are stored at full size, including for thumbnails. Receipts must be images, so a PDF needs a screenshot.
+- Step 10:
+	- `ItemPicker` (`src/components/item-picker.tsx`) is a searchable list with a button per item. It's ready for the sale form. `filterItems` moved to `src/lib/`.
+	- Shared pieces for detail pages are in `src/components/`: `BackLink`, `DeleteButton`, `Fact` and `TextLink`.
+	- `repairCost` is in `convex/lib/repair.ts`. "Pending" is fixed text in `repair-list.tsx` and `repair-detail.tsx` until step 13.
+	- Steps 11 and 12 have to keep a sold or listed repair out of the sale picker by looking for its `saleItem` row, because repairs have no `isAvailable`.
+	- Parts can still be added to or removed from a repair that's in a sale. Decide in step 12 whether a sold repair should be locked.
+	- Convex file names can't contain hyphens (`lib/photos.ts`, not `lib/image-count.ts`). Tests and typecheck don't catch it, only a running deployment does.

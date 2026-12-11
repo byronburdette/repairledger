@@ -14,8 +14,11 @@ import type * as lib_dependents from "../lib/dependents.js";
 import type * as lib_image from "../lib/image.js";
 import type * as lib_item from "../lib/item.js";
 import type * as lib_money from "../lib/money.js";
+import type * as lib_photos from "../lib/photos.js";
+import type * as lib_repair from "../lib/repair.js";
 import type * as lib_validate from "../lib/validate.js";
 import type * as purchase from "../purchase.js";
+import type * as repair from "../repair.js";
 
 import type {
   ApiFromModules,
@@ -30,8 +33,11 @@ declare const fullApi: ApiFromModules<{
   "lib/image": typeof lib_image;
   "lib/item": typeof lib_item;
   "lib/money": typeof lib_money;
+  "lib/photos": typeof lib_photos;
+  "lib/repair": typeof lib_repair;
   "lib/validate": typeof lib_validate;
   purchase: typeof purchase;
+  repair: typeof repair;
 }>;
 
 /**

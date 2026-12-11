@@ -22,10 +22,10 @@ export const noFilters: Filters = {
 };
 
 /** The items that match every filter. */
-export function filterItems(
-	items: InventoryItem[],
+export function filterItems<Item extends InventoryItem>(
+	items: Item[],
 	{ search, itemType, deviceType, condition }: Filters,
-): InventoryItem[] {
+): Item[] {
 	// Every word must appear, in any order, so "pixel screen" finds
 	// "Screen for Pixel 8".
 	const words = search.toLowerCase().split(/\s+/).filter(Boolean);

@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { formatCents } from "@convex/lib/money";
+import { TextLink } from "@/components/text-link";
 import { formatDate } from "@/lib/dates";
 
 // The fields a device, part and tool share, plus the ones only some have.
@@ -10,6 +11,7 @@ type Item = {
 	cost: number;
 	isAvailable: boolean;
 	disposeDate?: string;
+	repairId?: string; // the repair it's in
 	label?: string;
 	isScrap?: boolean;
 	note?: string;
@@ -51,18 +53,15 @@ export function ItemSection({
 }
 
 function ItemRow({ item }: { item: Item }) {
-	const details = [
-		item.label,
-		item.isScrap && "Scrap",
-		itemState(item),
-	].filter(Boolean);
+	const details = [item.label, item.isScrap && "Scrap"].filter(Boolean);
 
 	return (
 		<li className="flex items-start justify-between gap-4 px-4 py-3">
 			<div className="min-w-0 wrap-anywhere">
 				<p className="font-medium">{item.title}</p>
 				<p className="text-sm text-muted-foreground">
-					{details.join(" · ")}
+					{details.map((detail) => `${detail} · `)}
+					<ItemState item={item} />
 				</p>
 				{item.note && <p className="mt-1 text-sm">{item.note}</p>}
 				{item.actions && <div className="mt-2">{item.actions}</div>}
@@ -72,7 +71,12 @@ function ItemRow({ item }: { item: Item }) {
 	);
 }
 
-function itemState({ disposeDate, isAvailable }: Item) {
-	if (disposeDate) return `Disposed ${formatDate(disposeDate)}`;
-	return isAvailable ? "Available" : "Not available";
+function ItemState({ item }: { item: Item }) {
+	if (item.disposeDate) return `Disposed ${formatDate(item.disposeDate)}`;
+	if (item.repairId) {
+		return (
+			<TextLink href={`/repairs/${item.repairId}`}>In a repair</TextLink>
+		);
+	}
+	return item.isAvailable ? "Available" : "Not available";
 }

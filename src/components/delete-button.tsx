@@ -1,9 +1,6 @@
-import { useMutation } from "convex/react";
 import { Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { api } from "@convex/_generated/api";
-import type { Doc } from "@convex/_generated/dataModel";
 import {
 	AlertDialog,
 	AlertDialogAction,
@@ -18,26 +15,35 @@ import {
 import { Button } from "@/components/ui/button";
 import { errorMessage } from "@/lib/errors";
 
-type DeletePurchaseProps = {
-	purchase: Doc<"purchase">;
+type DeleteButtonProps = {
+	// What's being deleted, such as "purchase".
+	label: string;
+	title: string;
+	description: string;
+	listHref: string; // opened afterward
 	isDeleting: boolean;
 	setIsDeleting: (isDeleting: boolean) => void;
+	onDelete: () => Promise<unknown>;
 };
 
-export function DeletePurchase({
-	purchase,
+// A detail page's delete button, which asks for confirmation first.
+export function DeleteButton({
+	label,
+	title,
+	description,
+	listHref,
 	isDeleting,
 	setIsDeleting,
-}: DeletePurchaseProps) {
+	onDelete,
+}: DeleteButtonProps) {
 	const router = useRouter();
-	const deletePurchase = useMutation(api.purchase.remove);
 
-	async function onDelete() {
+	async function onConfirm() {
 		setIsDeleting(true);
 		try {
-			await deletePurchase({ purchaseId: purchase._id });
-			toast.success(`Deleted "${purchase.title}"`);
-			router.replace("/purchases");
+			await onDelete();
+			toast.success(`Deleted ${label} "${title}"`);
+			router.replace(listHref);
 		} catch (error) {
 			toast.error(errorMessage(error));
 			setIsDeleting(false);
@@ -53,15 +59,14 @@ export function DeletePurchase({
 					className="self-start"
 					disabled={isDeleting}
 				>
-					<Trash2 /> Delete purchase
+					<Trash2 /> Delete {label}
 				</Button>
 			</AlertDialogTrigger>
 			<AlertDialogContent>
 				<AlertDialogHeader>
-					<AlertDialogTitle>Delete this purchase?</AlertDialogTitle>
+					<AlertDialogTitle>Delete this {label}?</AlertDialogTitle>
 					<AlertDialogDescription className="wrap-anywhere">
-						This permanently deletes &quot;{purchase.title}&quot;
-						{!purchase.isConsumable && " and all its items"}.
+						{description}
 					</AlertDialogDescription>
 				</AlertDialogHeader>
 				<AlertDialogFooter>
@@ -69,7 +74,7 @@ export function DeletePurchase({
 					<AlertDialogAction
 						size="lg"
 						variant="destructive"
-						onClick={onDelete}
+						onClick={onConfirm}
 					>
 						Delete
 					</AlertDialogAction>

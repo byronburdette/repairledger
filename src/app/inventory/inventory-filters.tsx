@@ -4,7 +4,7 @@ import {
 	NativeSelectOption,
 } from "@/components/ui/native-select";
 import { deviceTypeLabels } from "@/lib/options";
-import type { Filters } from "./filter-items";
+import type { Filters } from "@/lib/filter-items";
 
 type InventoryFiltersProps = {
 	filters: Filters;

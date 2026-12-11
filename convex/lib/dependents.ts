@@ -1,5 +1,5 @@
 import { ConvexError } from "convex/values";
-import type { Doc } from "../_generated/dataModel";
+import type { Doc, Id } from "../_generated/dataModel";
 import type { QueryCtx } from "../_generated/server";
 
 // Convex lets you delete a row that others still point to. SQL would stop you
@@ -43,6 +43,26 @@ export async function assertToolUnused(ctx: QueryCtx, tool: Doc<"tool">) {
 		.withIndex("by_toolId", (q) => q.eq("toolId", tool._id))
 		.first();
 	if (saleItem) throw inUse(tool, "it's in a sale");
+}
+
+export async function assertRepairUnused(
+	ctx: QueryCtx,
+	repairId: Id<"repair">,
+) {
+	const saleItem = await ctx.db
+		.query("saleItem")
+		.withIndex("by_repairId", (q) => q.eq("repairId", repairId))
+		.first();
+	if (saleItem) {
+		throw new ConvexError("This repair can't be deleted: it's in a sale.");
+	}
+	const image = await ctx.db
+		.query("image")
+		.withIndex("by_repairId", (q) => q.eq("repairId", repairId))
+		.first();
+	if (image) {
+		throw new ConvexError("This repair can't be deleted: it has photos.");
+	}
 }
 
 export async function hasRepair(ctx: QueryCtx, device: Doc<"device">) {

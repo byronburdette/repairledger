@@ -13,6 +13,7 @@ import {
 	hasRepair,
 	hasScrapLines,
 } from "./lib/dependents";
+import { countPhotos } from "./lib/photos";
 import { assertCents, formatCents, splitEvenly } from "./lib/money";
 import {
 	isDate,
@@ -131,9 +132,19 @@ export const get = query({
 				devices.map(async (device) => ({
 					...device,
 					photoCount: await countPhotos(ctx, device._id),
+					repairId: device.isAvailable
+						? undefined
+						: await findDeviceRepair(ctx, device._id),
 				})),
 			),
-			parts,
+			parts: await Promise.all(
+				parts.map(async (part) => ({
+					...part,
+					repairId: part.isAvailable
+						? undefined
+						: await findPartRepair(ctx, part._id),
+				})),
+			),
 			tools,
 		};
 	},
@@ -310,12 +321,21 @@ async function getItems(
 	return { devices, parts, tools };
 }
 
-async function countPhotos(ctx: QueryCtx, deviceId: Id<"device">) {
-	const photos = await ctx.db
-		.query("image")
+// The repair that a device or part is in, if any.
+async function findDeviceRepair(ctx: QueryCtx, deviceId: Id<"device">) {
+	const repair = await ctx.db
+		.query("repair")
 		.withIndex("by_deviceId", (q) => q.eq("deviceId", deviceId))
-		.collect();
-	return photos.length;
+		.first();
+	return repair?._id;
+}
+
+async function findPartRepair(ctx: QueryCtx, partId: Id<"part">) {
+	const repairPart = await ctx.db
+		.query("repairPart")
+		.withIndex("by_partId", (q) => q.eq("partId", partId))
+		.first();
+	return repairPart?.repairId;
 }
 
 // Adds one row per unit, splitting each group's cost across its units.
