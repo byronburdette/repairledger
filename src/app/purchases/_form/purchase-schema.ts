@@ -206,7 +206,9 @@ export function purchaseValues(loaded: LoadedPurchase): PurchaseValues {
 			})),
 		],
 		// Ready in case a consumable is switched to having items.
-		groups: purchase.isConsumable ? [emptyGroup] : [],
+		groups: purchase.isConsumable
+			? [{ ...emptyGroup, cost: centsToInput(purchase.cost) }]
+			: [],
 	};
 }
 

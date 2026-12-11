@@ -120,6 +120,7 @@ image {
 - Each group has a type (device, part or tool), a title, a quantity and a group cost. Device and tool groups also take an optional note (parts have no note). Device groups also take a device type and an isScrap flag.
 - Saving creates one row per unit in the matching table, all in one transaction. A group's cost is split evenly across its units, with any leftover cents given to the first rows (for example, $10.00 across 3 units = $3.34, $3.33, $3.33). Each row's cost stays editable afterward.
 - The form shows a running "remaining" amount, and saving is blocked until all group costs add up exactly to the purchase cost. Later edits to item costs must also keep that total exact: when an edit breaks it, block the save and show the difference, with a one-click option to apply that difference to another item from the same purchase that I choose. Never rebalance costs silently. The same rule applies when the purchase's own cost changes or an item is added or removed. No item cost can go below $0.
+- While a purchase has a single item (or item group), typing the purchase cost fills in that item's cost too, so it isn't entered twice. This happens only while the two match or the item's cost is blank, so a different cost I entered is never overwritten.
 - A purchase stores no type or unit count; the purchase list shows a summary derived from its rows (for example, "2 devices, 3 parts").
 
 ### Creating a sale

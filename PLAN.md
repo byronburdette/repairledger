@@ -110,3 +110,4 @@ No library is needed for the PWA manifest (built into Next.js), CSV export or da
 	- `updatedTime` is only set on rows that really changed.
 	- Nothing compares an item's dispose or sale date with its purchase date yet. Consider that check in steps 8 and 11, and when the purchase date is edited.
 	- When adding shadcn components, answer "no" to overwriting existing ones, since some are customized.
+	- Added after step 7: with a single item, typing the total cost fills in the item's cost (`copyCostToOnlyItem` in `purchase-form.tsx`). Adding a second item to a new purchase clears the first one's copied cost.

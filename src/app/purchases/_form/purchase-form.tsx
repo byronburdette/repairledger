@@ -12,6 +12,7 @@ import {
 	type Resolver,
 } from "react-hook-form";
 import { toast } from "sonner";
+import { parseDollars } from "@convex/lib/money";
 import { FormField } from "@/components/form-field";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -66,7 +67,7 @@ export function PurchaseForm({
 		>,
 	});
 	const { control, register, getValues, setValue } = form;
-	const { errors, isSubmitting } = form.formState;
+	const { errors, isSubmitted, isSubmitting } = form.formState;
 	const items = useFieldArray({ control, name: "items" });
 	const groups = useFieldArray({ control, name: "groups" });
 
@@ -93,7 +94,49 @@ export function PurchaseForm({
 		? savedCount
 		: savedCount - items.fields.length;
 	// The last item can't be removed, only replaced.
-	const canRemove = items.fields.length + groups.fields.length > 1;
+	const itemCount = items.fields.length + groups.fields.length;
+	const canRemove = itemCount > 1;
+
+	// With a single item, its cost is the purchase's cost, so typing the total
+	// fills in both. An item cost that was set to something else is left alone.
+	const costInput = register("cost");
+	function copyCostToOnlyItem(oldCost: string, newCost: string) {
+		if (itemCount !== 1) return;
+		const name = items.fields.length ? "items.0.cost" : "groups.0.cost";
+		const itemCost = getValues(name);
+		if (itemCost.trim() && !isSameAmount(itemCost, oldCost)) return;
+		setValue(name, newCost, {
+			shouldDirty: true,
+			shouldValidate: isSubmitted,
+		});
+	}
+
+	function addGroup() {
+		// The first item no longer takes the whole cost, so let it be entered.
+		// Saved items keep theirs.
+		if (
+			itemCount === 1 &&
+			groups.fields.length === 1 &&
+			isSameAmount(getValues("groups.0.cost"), getValues("cost"))
+		) {
+			setValue("groups.0.cost", "");
+		}
+		groups.append(emptyGroup, {
+			focusName: `groups.${groups.fields.length}.title`,
+		});
+	}
+
+	function removeRow(list: typeof items | typeof groups, index: number) {
+		list.remove(index);
+		// If that leaves one item with a blank cost, it takes the whole cost.
+		const left = [...getValues("items"), ...getValues("groups")];
+		if (left.length === 1 && !left[0].cost.trim()) {
+			setValue(
+				getValues("items").length ? "items.0.cost" : "groups.0.cost",
+				getValues("cost"),
+			);
+		}
+	}
 
 	return (
 		<form onSubmit={onSubmit} noValidate className="flex flex-col gap-6">
@@ -126,7 +169,13 @@ export function PurchaseForm({
 							autoComplete="off"
 							placeholder="0.00"
 							aria-invalid={Boolean(errors.cost)}
-							{...register("cost")}
+							{...costInput}
+							onChange={(event) => {
+								// Read before costInput replaces it.
+								const oldCost = getValues("cost");
+								void costInput.onChange(event);
+								copyCostToOnlyItem(oldCost, event.target.value);
+							}}
 						/>
 					</FormField>
 					<FormField
@@ -220,7 +269,7 @@ export function PurchaseForm({
 							itemType={field.itemType}
 							onRemove={
 								canRemove
-									? () => items.remove(index)
+									? () => removeRow(items, index)
 									: undefined
 							}
 						/>
@@ -233,10 +282,10 @@ export function PurchaseForm({
 							form={form}
 							index={index}
 							number={items.fields.length + index + 1}
-							canApply={savedCount > 0}
+							canApply={savedCount > 0 || itemCount === 1}
 							onRemove={
 								canRemove
-									? () => groups.remove(index)
+									? () => removeRow(groups, index)
 									: undefined
 							}
 						/>
@@ -246,11 +295,7 @@ export function PurchaseForm({
 						variant="outline"
 						size="lg"
 						className="self-start"
-						onClick={() =>
-							groups.append(emptyGroup, {
-								focusName: `groups.${groups.fields.length}.title`,
-							})
-						}
+						onClick={addGroup}
 					>
 						<Plus /> Add another item
 					</Button>
@@ -275,4 +320,9 @@ export function PurchaseForm({
 			</SaveBar>
 		</form>
 	);
+}
+
+// Compares amounts as typed, so "100" and "100.00" match.
+function isSameAmount(a: string, b: string) {
+	return a === b || (parseDollars(a) ?? a) === (parseDollars(b) ?? b);
 }
