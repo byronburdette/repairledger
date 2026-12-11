@@ -1,0 +1,148 @@
+import { ConvexError, v } from "convex/values";
+import type { Doc } from "./_generated/dataModel";
+import { mutation, query } from "./_generated/server";
+import { getItem, itemRef, patchItem } from "./lib/item";
+import { isDate } from "./lib/validate";
+
+// Items that can still be used or sold, newest purchase first.
+export const listAvailable = query({
+	args: {},
+	handler: async (ctx) => {
+		const devices = await ctx.db
+			.query("device")
+			.withIndex("by_isAvailable", (q) => q.eq("isAvailable", true))
+			.collect();
+		const parts = await ctx.db
+			.query("part")
+			.withIndex("by_isAvailable", (q) => q.eq("isAvailable", true))
+			.collect();
+		const tools = await ctx.db
+			.query("tool")
+			.withIndex("by_isAvailable", (q) => q.eq("isAvailable", true))
+			.collect();
+		const purchases = await ctx.db.query("purchase").collect();
+		return toRows({ devices, parts, tools }, purchases);
+	},
+});
+
+// Items that were trashed or donated, newest purchase first.
+export const listDisposed = query({
+	args: {},
+	handler: async (ctx) => {
+		// Like WHERE disposeDate IS NOT NULL. A missing field sorts before
+		// any text in an index, so this skips the rows without a date.
+		const devices = await ctx.db
+			.query("device")
+			.withIndex("by_disposeDate", (q) => q.gt("disposeDate", ""))
+			.collect();
+		const parts = await ctx.db
+			.query("part")
+			.withIndex("by_disposeDate", (q) => q.gt("disposeDate", ""))
+			.collect();
+		const tools = await ctx.db
+			.query("tool")
+			.withIndex("by_disposeDate", (q) => q.gt("disposeDate", ""))
+			.collect();
+		const purchases = await ctx.db.query("purchase").collect();
+		return toRows({ devices, parts, tools }, purchases);
+	},
+});
+
+// Records that an item was trashed or donated.
+export const dispose = mutation({
+	args: { item: itemRef, disposeDate: v.string() },
+	handler: async (ctx, { item: ref, disposeDate }) => {
+		const item = await getItem(ctx, ref);
+		if (item.disposeDate) {
+			throw new ConvexError(`"${item.title}" is already disposed of.`);
+		}
+		if (!item.isAvailable) {
+			throw new ConvexError(
+				`"${item.title}" can't be disposed of while it's in a repair or sale.`,
+			);
+		}
+		if (!isDate(disposeDate)) {
+			throw new ConvexError("Dispose date isn't a valid date.");
+		}
+		const purchase = await ctx.db.get("purchase", item.purchaseId);
+		// YYYY-MM-DD text sorts in date order, so it compares directly.
+		if (purchase && disposeDate < purchase.purchaseDate) {
+			throw new ConvexError(
+				"The dispose date can't be before the purchase date.",
+			);
+		}
+		await patchItem(ctx, ref, { isAvailable: false, disposeDate });
+	},
+});
+
+// Puts a disposed item back in inventory.
+export const undoDispose = mutation({
+	args: { item: itemRef },
+	handler: async (ctx, { item: ref }) => {
+		const item = await getItem(ctx, ref);
+		if (!item.disposeDate) {
+			throw new ConvexError(`"${item.title}" isn't disposed of.`);
+		}
+		// Only available items can be disposed of, and a disposed one can't be
+		// repaired or sold, so nothing else can be using it.
+		await patchItem(ctx, ref, {
+			isAvailable: true,
+			disposeDate: undefined, // removes the field
+		});
+	},
+});
+
+type Items = {
+	devices: Doc<"device">[];
+	parts: Doc<"part">[];
+	tools: Doc<"tool">[];
+};
+
+// Combines the three tables into one list, with each item's purchase. In SQL
+// this would be a UNION ALL joined to purchase.
+function toRows(
+	{ devices, parts, tools }: Items,
+	purchases: Doc<"purchase">[],
+) {
+	const purchaseById = new Map(purchases.map((row) => [row._id, row]));
+
+	function shared(item: Doc<"device"> | Doc<"part"> | Doc<"tool">) {
+		const purchase = purchaseById.get(item.purchaseId);
+		// Can't happen, since a purchase is only deleted along with its items.
+		if (!purchase) throw new Error(`No purchase for item ${item._id}`);
+		return {
+			title: item.title,
+			cost: item.cost,
+			disposeDate: item.disposeDate,
+			purchase: {
+				_id: purchase._id,
+				title: purchase.title,
+				purchaseDate: purchase.purchaseDate,
+			},
+		};
+	}
+
+	return [
+		...devices.map((device) => ({
+			...shared(device),
+			itemType: "device" as const,
+			itemId: device._id,
+			deviceType: device.type,
+			isScrap: device.isScrap,
+			note: device.note,
+		})),
+		...parts.map((part) => ({
+			...shared(part),
+			itemType: "part" as const,
+			itemId: part._id,
+		})),
+		...tools.map((tool) => ({
+			...shared(tool),
+			itemType: "tool" as const,
+			itemId: tool._id,
+			note: tool.note,
+		})),
+	].sort((a, b) =>
+		b.purchase.purchaseDate.localeCompare(a.purchase.purchaseDate),
+	);
+}

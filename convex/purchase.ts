@@ -174,6 +174,7 @@ export const update = mutation({
 		// Each kept item is taken out of these maps, so what's left over
 		// should be exactly the removed ones.
 		const rows = await getItems(ctx, purchaseId);
+		checkDisposeDates(rows, purchase.purchaseDate);
 		const devices = new Map(rows.devices.map((row) => [row._id, row]));
 		const parts = new Map(rows.parts.map((row) => [row._id, row]));
 		const tools = new Map(rows.tools.map((row) => [row._id, row]));
@@ -343,6 +344,17 @@ async function deleteItems(ctx: MutationCtx, items: Items) {
 	for (const tool of items.tools) {
 		await assertToolUnused(ctx, tool);
 		await ctx.db.delete("tool", tool._id);
+	}
+}
+
+// Nothing can be disposed of before it was bought.
+function checkDisposeDates(items: Items, purchaseDate: string) {
+	for (const item of [...items.devices, ...items.parts, ...items.tools]) {
+		if (item.disposeDate && item.disposeDate < purchaseDate) {
+			throw new ConvexError(
+				`The purchase date can't be after "${item.title}" was disposed of (${item.disposeDate}).`,
+			);
+		}
 	}
 }
 

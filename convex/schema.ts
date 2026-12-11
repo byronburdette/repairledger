@@ -68,7 +68,8 @@ export default defineSchema({
 		updatedTime: v.optional(v.number()),
 	})
 		.index("by_purchaseId", ["purchaseId"])
-		.index("by_isAvailable", ["isAvailable"]),
+		.index("by_isAvailable", ["isAvailable"])
+		.index("by_disposeDate", ["disposeDate"]),
 
 	part: defineTable({
 		purchaseId: v.id("purchase"),
@@ -79,7 +80,8 @@ export default defineSchema({
 		updatedTime: v.optional(v.number()),
 	})
 		.index("by_purchaseId", ["purchaseId"])
-		.index("by_isAvailable", ["isAvailable"]),
+		.index("by_isAvailable", ["isAvailable"])
+		.index("by_disposeDate", ["disposeDate"]),
 
 	tool: defineTable({
 		purchaseId: v.id("purchase"),
@@ -91,7 +93,8 @@ export default defineSchema({
 		updatedTime: v.optional(v.number()),
 	})
 		.index("by_purchaseId", ["purchaseId"])
-		.index("by_isAvailable", ["isAvailable"]),
+		.index("by_isAvailable", ["isAvailable"])
+		.index("by_disposeDate", ["disposeDate"]),
 
 	repair: defineTable({
 		deviceId: v.id("device"), // unique, enforced by mutations

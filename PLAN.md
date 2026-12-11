@@ -1,6 +1,6 @@
 # Repair Ledger: Build Plan
 
-Status: **approved 2026-12-09**. Next: step 8.
+Status: **approved 2026-12-09**. Next: step 9.
 
 [SPEC.md](SPEC.md) says what to build. This file tracks the order and progress. Each step ends with something to test, a tick here, a line under "Session notes" if a later session needs to know something, and a commit.
 
@@ -38,7 +38,7 @@ No library is needed for the PWA manifest (built into Next.js), CSV export or da
 	- Test: the purchases from step 5 show the right summaries.
 - [x] **7. Edit a purchase.** Edit the purchase and its items, add or remove items, and apply a cost difference to an item I choose. Delete a purchase.
 	- Test: change one item's cost, see the save blocked, then fix it with one click.
-- [ ] **8. Inventory.** Filterable list of available devices, parts and tools, plus setting a dispose date.
+- [x] **8. Inventory.** Filterable list of available devices, parts and tools, plus setting a dispose date.
 	- Test: filter by type, then dispose of an item and see it leave the list.
 - [ ] **9. Images.** Upload, view and delete receipts and device photos.
 	- Test: add a receipt and a device photo, including from a phone-sized window.
@@ -108,6 +108,11 @@ No library is needed for the PWA manifest (built into Next.js), CSV export or da
 	- `convex/lib/dependents.ts` has the "can this be deleted?" checks for devices, parts and tools. Reuse and extend it in later steps.
 	- Deleting is blocked by device photos and purchase receipts too. Step 9 needs a way to delete those.
 	- `updatedTime` is only set on rows that really changed.
-	- Nothing compares an item's dispose or sale date with its purchase date yet. Consider that check in steps 8 and 11, and when the purchase date is edited.
+	- Nothing compares an item's sale date with its purchase date yet. Consider that check in step 11, and when the purchase date is edited (`checkDisposeDates` in `purchase.ts` does it for dispose dates).
 	- When adding shadcn components, answer "no" to overwriting existing ones, since some are customized.
 	- Added after step 7: with a single item, typing the total cost fills in the item's cost (`copyCostToOnlyItem` in `purchase-form.tsx`). Adding a second item to a new purchase clears the first one's copied cost.
+- Step 8:
+	- `convex/lib/item.ts` has `itemRef` (an item type plus its ID, for functions that take any kind of item), `getItem` and `patchItem`. Use `patchItem` to change `isAvailable` in steps 10 to 12.
+	- `inventory.listAvailable` returns all three kinds of item with their purchase, and can feed the repair and sale pickers.
+	- Disposing needs an available item, so steps 10 and 11 must refuse unavailable ones. The exception is scrap lines, which a disposed scrap device still accepts.
+	- Inventory filters run in the browser and reset when you leave the page. The total above the list is the cost of the items shown, not the spec's inventory value.

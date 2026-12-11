@@ -10,7 +10,7 @@ import {
 	NativeSelectOption,
 } from "@/components/ui/native-select";
 import { Switch } from "@/components/ui/switch";
-import { deviceTypeLabels } from "@/lib/options";
+import { deviceTypeLabels, itemTypeLabels } from "@/lib/options";
 import { cn } from "@/lib/utils";
 import { ApplyRemaining } from "./apply-remaining";
 import type { ItemValues, PurchaseFormReturn } from "./purchase-schema";
@@ -22,8 +22,6 @@ type SavedItemProps = {
 	// Left out for the only item, which can't be removed.
 	onRemove?: () => void;
 };
-
-const typeLabels = { device: "Device", part: "Part", tool: "Tool" };
 
 // The inputs for one item that's already in the database. Unlike ItemGroup, it
 // always stands for a single unit.
@@ -37,7 +35,7 @@ export function SavedItem({ form, index, itemType, onRemove }: SavedItemProps) {
 			<CardContent className="grid grid-cols-2 gap-5 sm:grid-cols-4">
 				<div className="col-span-full -mb-2 flex min-h-8 items-center justify-between">
 					<h3 className="text-sm font-medium text-muted-foreground">
-						Item {index + 1} · {typeLabels[itemType]}
+						Item {index + 1} · {itemTypeLabels[itemType]}
 					</h3>
 					<div className="flex items-center gap-1">
 						<ApplyRemaining

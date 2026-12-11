@@ -145,6 +145,8 @@ image {
 ### Disposal
 
 - I set disposeDate on a device, part or tool when I trash or donate it. Setting it makes the item unavailable.
+- Only an available item can be disposed of, and not before its purchase date. Undoing it makes the item available again.
+- A disposed scrap device still accepts scrap lines, since I may have kept parts from it.
 
 ### Integrity
 

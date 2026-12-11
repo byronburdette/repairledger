@@ -1,4 +1,5 @@
 import type { Infer } from "convex/values";
+import type { ItemRef } from "@convex/lib/item";
 import type { deviceType, market } from "@convex/schema";
 
 // Infer turns a Convex validator into a TypeScript type, so the schema stays
@@ -24,4 +25,12 @@ export const marketLabels: Record<Market, string> = {
 	amazon: "Amazon",
 	local: "Local",
 	other: "Other",
+};
+
+export type ItemType = ItemRef["itemType"];
+
+export const itemTypeLabels: Record<ItemType, string> = {
+	device: "Device",
+	part: "Part",
+	tool: "Tool",
 };
