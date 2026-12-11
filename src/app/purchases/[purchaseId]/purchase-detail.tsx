@@ -7,6 +7,8 @@ import { useState, type ReactNode } from "react";
 import { api } from "@convex/_generated/api";
 import { formatCents } from "@convex/lib/money";
 import { EmptyState } from "@/components/empty-state";
+import { DevicePhotosButton } from "@/components/images/device-photos-button";
+import { ImageGallery } from "@/components/images/image-gallery";
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -120,12 +122,33 @@ function PurchaseView({ purchase, devices, parts, tools }: LoadedPurchase) {
 							items={devices.map((device) => ({
 								...device,
 								label: deviceTypeLabels[device.type],
+								actions: (
+									<DevicePhotosButton
+										deviceId={device._id}
+										title={device.title}
+										photoCount={device.photoCount}
+									/>
+								),
 							}))}
 						/>
 						<ItemSection title="Parts" items={parts} />
 						<ItemSection title="Tools" items={tools} />
 					</>
 				)}
+
+				<section aria-label="Receipts">
+					<h2 className="mb-2 px-1 text-lg font-semibold">
+						Receipts
+					</h2>
+					<Card>
+						<CardContent>
+							<ImageGallery
+								owner={{ purchaseId: purchase._id }}
+								label="receipt"
+							/>
+						</CardContent>
+					</Card>
+				</section>
 			</div>
 		</>
 	);

@@ -124,7 +124,18 @@ export const get = query({
 			purchaseId && (await ctx.db.get("purchase", purchaseId));
 		if (!purchase) return null;
 
-		return { purchase, ...(await getItems(ctx, purchase._id)) };
+		const { devices, parts, tools } = await getItems(ctx, purchase._id);
+		return {
+			purchase,
+			devices: await Promise.all(
+				devices.map(async (device) => ({
+					...device,
+					photoCount: await countPhotos(ctx, device._id),
+				})),
+			),
+			parts,
+			tools,
+		};
 	},
 });
 
@@ -297,6 +308,14 @@ async function getItems(
 		.withIndex("by_purchaseId", (q) => q.eq("purchaseId", purchaseId))
 		.collect();
 	return { devices, parts, tools };
+}
+
+async function countPhotos(ctx: QueryCtx, deviceId: Id<"device">) {
+	const photos = await ctx.db
+		.query("image")
+		.withIndex("by_deviceId", (q) => q.eq("deviceId", deviceId))
+		.collect();
+	return photos.length;
 }
 
 // Adds one row per unit, splitting each group's cost across its units.

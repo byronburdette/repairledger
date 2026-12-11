@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { formatCents } from "@convex/lib/money";
+import { DevicePhotosButton } from "@/components/images/device-photos-button";
 import { formatDate } from "@/lib/dates";
 import { deviceTypeLabels, itemTypeLabels } from "@/lib/options";
 import { DisposeButton, UndoDisposeButton } from "./dispose-buttons";
@@ -34,6 +35,15 @@ export function InventoryRow({ item }: { item: InventoryItem }) {
 					{" · "}
 					{formatDate(item.purchase.purchaseDate)}
 				</p>
+				{item.itemType === "device" && (
+					<div className="mt-2">
+						<DevicePhotosButton
+							deviceId={item.itemId}
+							title={item.title}
+							photoCount={item.photoCount}
+						/>
+					</div>
+				)}
 			</div>
 			<div className="flex shrink-0 flex-col items-end gap-2 sm:flex-row sm:items-center sm:gap-4">
 				<p className="font-medium tabular-nums">

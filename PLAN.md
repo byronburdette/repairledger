@@ -1,6 +1,6 @@
 # Repair Ledger: Build Plan
 
-Status: **approved 2026-12-09**. Next: step 9.
+Status: **approved 2026-12-09**. Next: step 10.
 
 [SPEC.md](SPEC.md) says what to build. This file tracks the order and progress. Each step ends with something to test, a tick here, a line under "Session notes" if a later session needs to know something, and a commit.
 
@@ -40,7 +40,7 @@ No library is needed for the PWA manifest (built into Next.js), CSV export or da
 	- Test: change one item's cost, see the save blocked, then fix it with one click.
 - [x] **8. Inventory.** Filterable list of available devices, parts and tools, plus setting a dispose date.
 	- Test: filter by type, then dispose of an item and see it leave the list.
-- [ ] **9. Images.** Upload, view and delete receipts and device photos.
+- [x] **9. Images.** Upload, view and delete receipts and device photos.
 	- Test: add a receipt and a device photo, including from a phone-sized window.
 
 ### Repairs and sales
@@ -106,7 +106,7 @@ No library is needed for the PWA manifest (built into Next.js), CSV export or da
 	- Adding and editing share `src/app/purchases/_form/` (the underscore keeps it out of the routes). `PurchaseForm` takes starting values and an `onSave` function. Saved items are the `items` list, new ones are `groups`.
 	- `purchase.update` needs every saved item to be either in `items` or `removedIds`. Otherwise it refuses, so an item added in another tab can't be deleted by accident.
 	- `convex/lib/dependents.ts` has the "can this be deleted?" checks for devices, parts and tools. Reuse and extend it in later steps.
-	- Deleting is blocked by device photos and purchase receipts too. Step 9 needs a way to delete those.
+	- Deleting is blocked by device photos and purchase receipts too, so those have to be deleted first.
 	- `updatedTime` is only set on rows that really changed.
 	- Nothing compares an item's sale date with its purchase date yet. Consider that check in step 11, and when the purchase date is edited (`checkDisposeDates` in `purchase.ts` does it for dispose dates).
 	- When adding shadcn components, answer "no" to overwriting existing ones, since some are customized.
@@ -116,3 +116,8 @@ No library is needed for the PWA manifest (built into Next.js), CSV export or da
 	- `inventory.listAvailable` returns all three kinds of item with their purchase, and can feed the repair and sale pickers.
 	- Disposing needs an available item, so steps 10 and 11 must refuse unavailable ones. The exception is scrap lines, which a disposed scrap device still accepts.
 	- Inventory filters run in the browser and reset when you leave the page. The total above the list is the cost of the items shown, not the spec's inventory value.
+- Step 9:
+	- `image.add` takes the file's bytes and saves the file and its row in one transaction, instead of the usual upload URL. Convex limits a call to 16 MB, so images are limited to 10 MB (`convex/lib/image.ts`).
+	- `ImageGallery` (`src/components/images/`) takes an `owner`: a device, repair or purchase. Step 10 can use `<ImageGallery owner={{ repairId }} label="photo" />`.
+	- Step 10 also has to block deleting a repair that has images, as `lib/dependents.ts` does for devices.
+	- Original files are stored at full size, including for thumbnails. Receipts must be images, so a PDF needs a screenshot.

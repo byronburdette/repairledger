@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { formatCents } from "@convex/lib/money";
 import { formatDate } from "@/lib/dates";
 
@@ -12,6 +13,8 @@ type Item = {
 	label?: string;
 	isScrap?: boolean;
 	note?: string;
+	// Extra controls, such as a device's photos button.
+	actions?: ReactNode;
 };
 
 export function ItemSection({
@@ -62,6 +65,7 @@ function ItemRow({ item }: { item: Item }) {
 					{details.join(" · ")}
 				</p>
 				{item.note && <p className="mt-1 text-sm">{item.note}</p>}
+				{item.actions && <div className="mt-2">{item.actions}</div>}
 			</div>
 			<p className="shrink-0 tabular-nums">{formatCents(item.cost)}</p>
 		</li>

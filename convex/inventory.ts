@@ -1,6 +1,6 @@
 import { ConvexError, v } from "convex/values";
-import type { Doc } from "./_generated/dataModel";
-import { mutation, query } from "./_generated/server";
+import type { Doc, Id } from "./_generated/dataModel";
+import { mutation, query, type QueryCtx } from "./_generated/server";
 import { getItem, itemRef, patchItem } from "./lib/item";
 import { isDate } from "./lib/validate";
 
@@ -20,8 +20,7 @@ export const listAvailable = query({
 			.query("tool")
 			.withIndex("by_isAvailable", (q) => q.eq("isAvailable", true))
 			.collect();
-		const purchases = await ctx.db.query("purchase").collect();
-		return toRows({ devices, parts, tools }, purchases);
+		return await toRows(ctx, { devices, parts, tools });
 	},
 });
 
@@ -43,8 +42,7 @@ export const listDisposed = query({
 			.query("tool")
 			.withIndex("by_disposeDate", (q) => q.gt("disposeDate", ""))
 			.collect();
-		const purchases = await ctx.db.query("purchase").collect();
-		return toRows({ devices, parts, tools }, purchases);
+		return await toRows(ctx, { devices, parts, tools });
 	},
 });
 
@@ -100,10 +98,16 @@ type Items = {
 
 // Combines the three tables into one list, with each item's purchase. In SQL
 // this would be a UNION ALL joined to purchase.
-function toRows(
-	{ devices, parts, tools }: Items,
-	purchases: Doc<"purchase">[],
-) {
+async function toRows(ctx: QueryCtx, { devices, parts, tools }: Items) {
+	const purchases = await ctx.db.query("purchase").collect();
+	const images = await ctx.db.query("image").collect();
+
+	const photoCounts = new Map<Id<"device">, number>();
+	for (const image of images) {
+		if (!("deviceId" in image)) continue;
+		const count = photoCounts.get(image.deviceId) ?? 0;
+		photoCounts.set(image.deviceId, count + 1);
+	}
 	const purchaseById = new Map(purchases.map((row) => [row._id, row]));
 
 	function shared(item: Doc<"device"> | Doc<"part"> | Doc<"tool">) {
@@ -129,6 +133,7 @@ function toRows(
 			itemId: device._id,
 			deviceType: device.type,
 			isScrap: device.isScrap,
+			photoCount: photoCounts.get(device._id) ?? 0,
 			note: device.note,
 		})),
 		...parts.map((part) => ({
