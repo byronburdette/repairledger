@@ -32,6 +32,50 @@ It lists how many records each table has now and will have after, and asks befor
 
 Records keep their IDs, so links between purchases, items, repairs, sales and images still work. A restore takes a few seconds and the open app updates by itself.
 
+## Viewing the data
+
+Convex has its own dashboard, which is like a database client such as DBeaver. It runs on this computer while the database does.
+
+### Opening it
+
+With the app open (or `npm run dev` running), either:
+
+- run `npx convex dashboard` in the project folder, which opens it in the browser, or
+- go to the address on the "View the Convex dashboard at…" line in `.logs/convex.log` (usually http://127.0.0.1:6790/). With `npm run dev`, the same line is in the terminal.
+
+It stops when the database does.
+
+### What's where
+
+- **Data:** each table as a spreadsheet. Use **Filter** to narrow it down, and click an ID to open the record it links to.
+- **Schema:** every table's fields and indexes (also in [convex/schema.ts](convex/schema.ts)).
+- **Functions:** run the app's own queries and mutations with arguments you type in.
+- **Files:** the stored images.
+- **Logs:** each query and mutation as it runs, including errors.
+
+The tables are `purchase`, `device`, `part`, `tool`, `repair`, `repairPart`, `sale`, `saleItem` and `image`. Money is in cents, so `12500` is $125.00. Dates are `YYYY-MM-DD` text.
+
+### Custom queries (the SQL window)
+
+On the **Data** tab, open the **⋮** menu at the top and choose **Custom query** (or press Ctrl + \` on any tab). Write the query in TypeScript and click **Run Custom Query**. For example, devices that cost more than $100:
+
+```ts
+const devices = await ctx.db.query("device").collect();
+return devices
+	.filter((d) => d.cost > 10000)
+	.map((d) => ({ title: d.title, cost: d.cost / 100 }));
+```
+
+Custom queries only read, and aren't saved into the app, so they're always safe.
+
+From the terminal, `npx convex data` lists the tables and `npx convex data <table>` prints one.
+
+### Changing data by hand
+
+The app's rules live in its code, not the database. For example, item costs must add up to their purchase's cost, and `updatedTime` is set on every edit. The dashboard can add, edit and delete records, but it skips those rules. Make changes through the app where you can. For a manual fix, run `npm run backup` first so you can undo it with `npm run restore`.
+
+Don't open `.convex/local/default/convex_local_backend.sqlite3` in a SQLite tool. Convex keeps its own format inside it, not your tables, and changing it can corrupt the database.
+
 ## Setting it up on another computer
 
 Installing the app from Edge only adds the window and the Start menu entry. The rest is separate:
