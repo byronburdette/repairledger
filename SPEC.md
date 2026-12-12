@@ -14,6 +14,7 @@ I buy broken tech on eBay and Facebook Marketplace, repair it, and resell it. Bu
 - Installable as an app from the browser (PWA manifest and icons) on both desktop and mobile
 	- Opening a shortcut while the app is open reuses its window.
 	- While it runs locally, opening the installed app starts the server if it's off: the app shows a "Starting…" page, starts the server through a `repairledger:` link, and reloads by itself once it's up. The server stops shortly after the app's window closes. A server started by hand is never stopped. This is local-only and comes out when the app is hosted.
+- Backups: `npm run backup` saves the whole database, images included, to a dated ZIP in `backups/`, and `npm run restore` puts one back. README.md explains both.
 - Single user (just me). Runs locally for now. Don't build any hosting features yet.
 - Suggest any other libraries (forms, charts, etc.) and explain why before building.
 - use prettier. I want to use tabs instead of spaces. I want tabWidth=4

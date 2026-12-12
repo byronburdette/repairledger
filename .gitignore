@@ -42,3 +42,6 @@ next-env.d.ts
 
 # server output from scripts/app-server.ps1
 .logs
+
+# database backups from `npm run backup`
+/backups

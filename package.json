@@ -11,7 +11,9 @@
 		"lint": "eslint",
 		"typecheck": "next typegen && tsc --noEmit && tsc --noEmit -p convex",
 		"format": "prettier --write .",
-		"format:check": "prettier --check ."
+		"format:check": "prettier --check .",
+		"backup": "node scripts/backup.mjs",
+		"restore": "convex import --replace-all"
 	},
 	"dependencies": {
 		"@hookform/resolvers": "^7.0.13",
