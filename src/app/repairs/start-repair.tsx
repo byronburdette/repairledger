@@ -7,7 +7,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { api } from "@convex/_generated/api";
 import type { Id } from "@convex/_generated/dataModel";
-import { ItemPicker } from "@/components/item-picker";
+import { describeInventoryItem, ItemPicker } from "@/components/item-picker";
 import { Button } from "@/components/ui/button";
 import {
 	Dialog,
@@ -64,6 +64,7 @@ function DeviceChoice() {
 			items={items
 				?.filter((item) => item.itemType === "device")
 				.filter((item) => !item.isScrap)}
+			describe={describeInventoryItem}
 			pickLabel="Repair"
 			emptyText="No devices available to repair."
 			isBusy={isBusy}

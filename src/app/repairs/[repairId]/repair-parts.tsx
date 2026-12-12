@@ -6,7 +6,7 @@ import { api } from "@convex/_generated/api";
 import type { Id } from "@convex/_generated/dataModel";
 import { formatCents } from "@convex/lib/money";
 import { EmptyState } from "@/components/empty-state";
-import { ItemPicker } from "@/components/item-picker";
+import { describeInventoryItem, ItemPicker } from "@/components/item-picker";
 import { TextLink } from "@/components/text-link";
 import { Button } from "@/components/ui/button";
 import {
@@ -123,6 +123,7 @@ function PartChoice({ repairId }: { repairId: Id<"repair"> }) {
 	return (
 		<ItemPicker
 			items={items?.filter((item) => item.itemType === "part")}
+			describe={describeInventoryItem}
 			pickLabel="Add"
 			emptyText="No parts available. Add them with a purchase."
 			isBusy={isBusy}

@@ -12,6 +12,7 @@ import { InventoryRow } from "./inventory-row";
 const queries = {
 	available: api.inventory.listAvailable,
 	inRepair: api.inventory.listInRepair,
+	listed: api.inventory.listListed,
 	disposed: api.inventory.listDisposed,
 };
 
@@ -21,6 +22,7 @@ const emptyText: Record<Status, string> = {
 	available:
 		"No items in inventory yet. They appear here when you add a purchase.",
 	inRepair: "No devices or parts are in a repair.",
+	listed: "Nothing is listed for sale.",
 	disposed: "Nothing has been disposed of.",
 };
 

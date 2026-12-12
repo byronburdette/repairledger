@@ -46,12 +46,23 @@ export const listDisposed = query({
 	},
 });
 
-// Devices and parts being used in repairs, each with its repair's ID.
+// Devices and parts being used in repairs that aren't in a sale yet, each
+// with its repair's ID.
 export const listInRepair = query({
 	args: {},
 	handler: async (ctx) => {
-		const repairs = await ctx.db.query("repair").collect();
-		const repairParts = await ctx.db.query("repairPart").collect();
+		const lines = await ctx.db.query("saleItem").collect();
+		const repairsInSales = new Set(
+			lines.flatMap((line) =>
+				"repairId" in line ? [line.repairId] : [],
+			),
+		);
+		const repairs = (await ctx.db.query("repair").collect()).filter(
+			(repair) => !repairsInSales.has(repair._id),
+		);
+		const repairParts = (await ctx.db.query("repairPart").collect()).filter(
+			(row) => !repairsInSales.has(row.repairId),
+		);
 		const repairIds = new Map<string, Id<"repair">>([
 			...repairs.map((row) => [row.deviceId, row._id] as const),
 			...repairParts.map((row) => [row.partId, row.repairId] as const),
@@ -72,6 +83,65 @@ export const listInRepair = query({
 			tools: [],
 		};
 		return await toRows(ctx, inRepair, repairIds);
+	},
+});
+
+// Items in sales that haven't sold yet, each with its sale's ID. They're
+// still part of inventory until the sale date is set.
+export const listListed = query({
+	args: {},
+	handler: async (ctx) => {
+		// Like WHERE saleDate IS NULL, using the index.
+		const sales = await ctx.db
+			.query("sale")
+			.withIndex("by_saleDate", (q) => q.eq("saleDate", undefined))
+			.collect();
+		const saleIds = new Map<string, Id<"sale">>();
+		for (const sale of sales) {
+			const lines = await ctx.db
+				.query("saleItem")
+				.withIndex("by_saleId", (q) => q.eq("saleId", sale._id))
+				.collect();
+			for (const line of lines) {
+				if ("deviceId" in line) saleIds.set(line.deviceId, sale._id);
+				if ("partId" in line) saleIds.set(line.partId, sale._id);
+				if ("toolId" in line) saleIds.set(line.toolId, sale._id);
+				if ("repairId" in line) {
+					// A listed repair lists its device and parts too.
+					const repair = await ctx.db.get("repair", line.repairId);
+					if (repair) saleIds.set(repair.deviceId, sale._id);
+					const repairParts = await ctx.db
+						.query("repairPart")
+						.withIndex("by_repairId", (q) =>
+							q.eq("repairId", line.repairId),
+						)
+						.collect();
+					for (const row of repairParts) {
+						saleIds.set(row.partId, sale._id);
+					}
+				}
+			}
+		}
+
+		// Listed items are never available, so only those are read.
+		const devices = await ctx.db
+			.query("device")
+			.withIndex("by_isAvailable", (q) => q.eq("isAvailable", false))
+			.collect();
+		const parts = await ctx.db
+			.query("part")
+			.withIndex("by_isAvailable", (q) => q.eq("isAvailable", false))
+			.collect();
+		const tools = await ctx.db
+			.query("tool")
+			.withIndex("by_isAvailable", (q) => q.eq("isAvailable", false))
+			.collect();
+		const listed = {
+			devices: devices.filter((row) => saleIds.has(row._id)),
+			parts: parts.filter((row) => saleIds.has(row._id)),
+			tools: tools.filter((row) => saleIds.has(row._id)),
+		};
+		return await toRows(ctx, listed, new Map(), saleIds);
 	},
 });
 
@@ -131,6 +201,7 @@ async function toRows(
 	ctx: QueryCtx,
 	{ devices, parts, tools }: Items,
 	repairIds = new Map<string, Id<"repair">>(),
+	saleIds = new Map<string, Id<"sale">>(),
 ) {
 	const purchases = await ctx.db.query("purchase").collect();
 	const images = await ctx.db.query("image").collect();
@@ -152,6 +223,7 @@ async function toRows(
 			cost: item.cost,
 			disposeDate: item.disposeDate,
 			repairId: repairIds.get(item._id),
+			saleId: saleIds.get(item._id),
 			purchase: {
 				_id: purchase._id,
 				title: purchase.title,

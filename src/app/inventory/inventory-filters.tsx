@@ -52,6 +52,7 @@ export function InventoryFilters({
 				<NativeSelectOption value="inRepair">
 					In a repair
 				</NativeSelectOption>
+				<NativeSelectOption value="listed">Listed</NativeSelectOption>
 				<NativeSelectOption value="disposed">
 					Disposed
 				</NativeSelectOption>

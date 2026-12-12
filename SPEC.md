@@ -128,6 +128,7 @@ image {
 - I create a sale, then add any number of lines. Each line has a price and picks exactly one of: a repair (the repaired device, with its parts carried along through repairPart), an available device, part or tool sold as is, or a scrap line (a scrap device plus a note naming the part I pulled from it).
 - Pickers only show available items, so nothing can be sold twice.
 - The sale also takes market, customer, fees, shipping cost and an optional sale date. No sale date means the items are listed; a sale date means sold.
+- A sale date can't be before the purchase date of anything in the sale, and a purchase date can't be moved past the sale date of anything in it.
 - Sale total = sum of its line prices. Fees and shipping are split across lines in proportion to price, calculated and never stored. Shares are rounded to whole cents that add up exactly, with leftover cents going to the first lines. If every line price is $0, the split is even.
 
 ### Repairs
@@ -174,7 +175,7 @@ image {
 ## Key views
 
 - **Purchases:** list with derived item summaries, plus the entry form with item groups
-- **Inventory:** available devices, parts and tools, filterable
+- **Inventory:** available devices, parts and tools, filterable, with views for items in a repair, listed for sale, or disposed of
 - **Repairs:** list filterable by derived status; detail page with device, parts used, images, cost and profit
 - **Sales:** list with line items, listed vs. sold
 - **Dashboard:** total invested, total sales, cash position, profit, profit per repair, scrap device results, inventory value, overhead, and revenue broken down by line type (repairs, devices, parts, tools, scrap parts)

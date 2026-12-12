@@ -34,3 +34,13 @@ export const itemTypeLabels: Record<ItemType, string> = {
 	part: "Part",
 	tool: "Tool",
 };
+
+export type LineType = "repair" | "device" | "part" | "tool" | "scrap";
+
+export const lineTypeLabels: Record<LineType, string> = {
+	repair: "Repair",
+	device: "Device",
+	part: "Part",
+	tool: "Tool",
+	scrap: "Scrap part",
+};

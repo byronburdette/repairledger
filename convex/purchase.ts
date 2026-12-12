@@ -14,6 +14,7 @@ import {
 	hasScrapLines,
 } from "./lib/dependents";
 import { countPhotos } from "./lib/photos";
+import { firstSaleDate, saleLinesOf } from "./lib/sale";
 import { assertCents, formatCents, splitEvenly } from "./lib/money";
 import {
 	isDate,
@@ -197,6 +198,9 @@ export const update = mutation({
 		// should be exactly the removed ones.
 		const rows = await getItems(ctx, purchaseId);
 		checkDisposeDates(rows, purchase.purchaseDate);
+		if (purchase.purchaseDate > saved.purchaseDate) {
+			await checkSaleDates(ctx, rows, purchase.purchaseDate);
+		}
 		const devices = new Map(rows.devices.map((row) => [row._id, row]));
 		const parts = new Map(rows.parts.map((row) => [row._id, row]));
 		const tools = new Map(rows.tools.map((row) => [row._id, row]));
@@ -392,6 +396,39 @@ function checkDisposeDates(items: Items, purchaseDate: string) {
 		if (item.disposeDate && item.disposeDate < purchaseDate) {
 			throw new ConvexError(
 				`The purchase date can't be after "${item.title}" was disposed of (${item.disposeDate}).`,
+			);
+		}
+	}
+}
+
+// Nothing can be sold before it was bought. Only needed when the purchase
+// date moves later.
+async function checkSaleDates(
+	ctx: QueryCtx,
+	items: Items,
+	purchaseDate: string,
+) {
+	const refs = [
+		...items.devices.map((row) => ({
+			row,
+			ref: { itemType: "device" as const, itemId: row._id },
+		})),
+		...items.parts.map((row) => ({
+			row,
+			ref: { itemType: "part" as const, itemId: row._id },
+		})),
+		...items.tools.map((row) => ({
+			row,
+			ref: { itemType: "tool" as const, itemId: row._id },
+		})),
+	];
+	for (const { row, ref } of refs) {
+		// Scrap lines leave a device available, so check every device.
+		if (row.isAvailable && ref.itemType !== "device") continue;
+		const saleDate = await firstSaleDate(ctx, await saleLinesOf(ctx, ref));
+		if (saleDate && saleDate < purchaseDate) {
+			throw new ConvexError(
+				`The purchase date can't be after "${row.title}" was sold (${saleDate}).`,
 			);
 		}
 	}

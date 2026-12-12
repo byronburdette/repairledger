@@ -1,6 +1,6 @@
 # Repair Ledger: Build Plan
 
-Status: **approved 2026-12-09**. Next: step 11.
+Status: **approved 2026-12-09**. Next: step 12.
 
 [SPEC.md](SPEC.md) says what to build. This file tracks the order and progress. Each step ends with something to test, a tick here, a line under "Session notes" if a later session needs to know something, and a commit.
 
@@ -47,7 +47,7 @@ No library is needed for the PWA manifest (built into Next.js), CSV export or da
 
 - [x] **10. Repairs.** Create and delete a repair, add and remove parts, notes and images, and see its cost. Status shows Pending for now.
 	- Test: the device and its parts leave the available list, and return when the repair is deleted.
-- [ ] **11. Create a sale.** Form with all five line types, fees, shipping and an optional sale date.
+- [x] **11. Create a sale.** Form with all five line types, fees, shipping and an optional sale date.
 	- Test: make a sale with several line types and confirm its items no longer appear in the pickers.
 - [ ] **12. Sale list and editing.** Listed vs. sold, line details, mark as sold, edit and delete.
 	- Test: list a repair, mark it sold, then delete the sale and see the items come back.
@@ -108,7 +108,7 @@ No library is needed for the PWA manifest (built into Next.js), CSV export or da
 	- `convex/lib/dependents.ts` has the "can this be deleted?" checks for devices, parts and tools. Reuse and extend it in later steps.
 	- Deleting is blocked by device photos and purchase receipts too, so those have to be deleted first.
 	- `updatedTime` is only set on rows that really changed.
-	- Nothing compares an item's sale date with its purchase date yet. Consider that check in step 11, and when the purchase date is edited (`checkDisposeDates` in `purchase.ts` does it for dispose dates).
+	- Purchase dates are checked against dispose dates (`checkDisposeDates`) and sale dates (`checkSaleDates`) in `purchase.ts`.
 	- When adding shadcn components, answer "no" to overwriting existing ones, since some are customized.
 	- Added after step 7: with a single item, typing the total cost fills in the item's cost (`copyCostToOnlyItem` in `purchase-form.tsx`). Adding a second item to a new purchase clears the first one's copied cost.
 - Step 8:
@@ -128,3 +128,12 @@ No library is needed for the PWA manifest (built into Next.js), CSV export or da
 	- Parts can still be added to or removed from a repair that's in a sale. Decide in step 12 whether a sold repair should be locked.
 	- Convex file names can't contain hyphens (`lib/photos.ts`, not `lib/image-count.ts`). Tests and typecheck don't catch it, only a running deployment does.
 	- Added after step 10: the inventory's Status filter also shows items in a repair (`inventory.listInRepair`), each linking to its repair. Once sales exist, it should leave out repairs that are sold, since their items have left inventory.
+- Step 11:
+	- `sale.create` takes lines of five kinds (`lineType`). Device, part and tool lines make their item unavailable. Repair and scrap lines don't change availability: a repair's items are already unavailable, and a scrap device stays available for more scrap lines.
+	- A repair is "in a sale" when it has a `saleItem` row (`repairLines` in `convex/lib/sale.ts`). A scrap device can't take scrap lines once a device line in another sale sells it whole.
+	- `sale.options` lists repairs and scrap devices for the sale form. Devices, parts and tools come from `inventory.listAvailable`.
+	- `costShares` in `convex/lib/sale.ts` splits fees and shipping by price. The form shows each line's share, and the dashboard should use the same function.
+	- `ItemPicker` now takes a `describe` function, so it can list anything. `describeInventoryItem` does it for inventory rows.
+	- Inventory has a Listed status (`inventory.listListed`), and "In a repair" leaves out repairs that are in a sale. Listed items say "Listed" without a link until step 12 adds sale pages.
+	- `sale-list.tsx` is basic: date or Listed, number of items, market and total.
+	- In `q.eq("saleDate", undefined)`, an index can match a missing field. It's used to find listed sales.

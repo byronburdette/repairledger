@@ -21,6 +21,8 @@ export function InventoryRow({ item }: { item: InventoryItem }) {
 				<p className="font-medium">{item.title}</p>
 				<p className="text-sm text-muted-foreground">
 					{details.join(" · ")}
+					{/* Step 12 adds sale pages to link to. */}
+					{item.saleId && " · Listed"}
 					{item.repairId && (
 						<>
 							{" · "}
@@ -54,11 +56,12 @@ export function InventoryRow({ item }: { item: InventoryItem }) {
 				<p className="font-medium tabular-nums">
 					{formatCents(item.cost)}
 				</p>
-				{/* An item in a repair can't be disposed of. */}
+				{/* An item in a repair or sale can't be disposed of. */}
 				{item.disposeDate ? (
 					<UndoDisposeButton item={item} />
 				) : (
-					!item.repairId && <DisposeButton item={item} />
+					!item.repairId &&
+					!item.saleId && <DisposeButton item={item} />
 				)}
 			</div>
 		</li>
