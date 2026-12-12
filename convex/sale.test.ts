@@ -424,6 +424,31 @@ describe("sale.get, update, markSold and remove", () => {
 	});
 });
 
+test("repair profit, worked out by hand", async () => {
+	const { t, repairId, lines, create } = await setup();
+	// Repair cost: Pixel $30 + one screen $5 = $35.
+	// Sale: repair $200 + heat gun $50, fees $25 and shipping $5.
+	// The repair's share of $30 is 200/250 of it = $24.
+	// Profit = 200 − 24 − 35 = $141.
+	const saleId = await create({
+		fees: 2500,
+		shippingCost: 500,
+		lines: [lines.repair, { ...lines.heatGun, price: 5000 }],
+	});
+	const expected = {
+		status: "listed",
+		sale: { _id: saleId, price: 20000, share: 2400 },
+		profit: 14100,
+	};
+	expect(await t.query(api.repair.get, { repairId })).toMatchObject(expected);
+	expect((await t.query(api.repair.list))[0]).toMatchObject(expected);
+	await t.mutation(api.sale.markSold, { saleId, saleDate: "2026-12-05" });
+	expect((await t.query(api.repair.list))[0]).toMatchObject({
+		status: "sold",
+		profit: 14100,
+	});
+});
+
 test("costShares splits fees and shipping by price", () => {
 	expect(costShares({ fees: 300, shippingCost: 100 }, [2000, 1000])).toEqual([
 		200 + 67,

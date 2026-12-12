@@ -165,6 +165,7 @@ image {
 
 - Repair cost = device cost + costs of its parts
 - Repair profit = its sale line price − its share of fees and shipping − repair cost
+	- A listed repair shows its expected profit at the listed price. It counts in totals only once sold.
 - Scrap device net = sum of its scrap lines, plus its whole-device sale if any − those lines' share of fees and shipping − device cost
 - Overhead = tools + consumable purchases
 - Inventory value on a given date = cost of all devices and parts purchased by that date and, as of that date, not yet sold (by saleDate) or disposed of (by disposeDate). It uses dates, never isAvailable.

@@ -4,8 +4,8 @@ import { mutation, query, type QueryCtx } from "./_generated/server";
 import { assertRepairUnused } from "./lib/dependents";
 import { getItem, patchItem } from "./lib/item";
 import { countPhotos } from "./lib/photos";
-import { repairCost } from "./lib/repair";
-import { repairLines } from "./lib/sale";
+import { repairCost, repairProfit } from "./lib/repair";
+import { lineShares, linesOfSale, repairLines } from "./lib/sale";
 import { optionalText } from "./lib/validate";
 
 // Every repair with its device, number of parts and cost, newest first.
@@ -17,12 +17,19 @@ export const list = query({
 		const devices = await ctx.db.query("device").collect();
 		const parts = await ctx.db.query("part").collect();
 		const sales = await ctx.db.query("sale").collect();
-		const repairSaleIds = new Map<Id<"repair">, Id<"sale">>();
-		for (const line of await ctx.db.query("saleItem").collect()) {
-			if ("repairId" in line)
-				repairSaleIds.set(line.repairId, line.saleId);
-		}
+		// With no index, rows come in the order they were added, which is
+		// the order fees and shipping are split in.
+		const saleLines = await ctx.db.query("saleItem").collect();
+
 		const saleById = new Map(sales.map((row) => [row._id, row]));
+		const linesBySale = new Map<Id<"sale">, Doc<"saleItem">[]>();
+		const repairLine = new Map<Id<"repair">, Doc<"saleItem">>();
+		for (const line of saleLines) {
+			const rows = linesBySale.get(line.saleId) ?? [];
+			rows.push(line);
+			linesBySale.set(line.saleId, rows);
+			if ("repairId" in line) repairLine.set(line.repairId, line);
+		}
 
 		// Maps make each lookup quick, like a hash join in SQL.
 		const deviceById = new Map(devices.map((row) => [row._id, row]));
@@ -37,16 +44,23 @@ export const list = query({
 		return repairs.map((repair) => {
 			const device = found(deviceById.get(repair.deviceId));
 			const usedParts = partsByRepair.get(repair._id) ?? [];
-			const saleId = repairSaleIds.get(repair._id);
-			const sale = saleId && saleById.get(saleId);
+			const cost = repairCost(device, usedParts);
+			const line = repairLine.get(repair._id);
+			const sale = line && found(saleById.get(line.saleId));
 			return {
 				_id: repair._id,
 				title: device.title,
 				deviceType: device.type,
 				partCount: usedParts.length,
-				cost: repairCost(device, usedParts),
-				status: repairStatus(sale),
-				saleId: sale ? sale._id : undefined,
+				cost,
+				...saleResult(
+					sale && {
+						sale,
+						line,
+						lines: linesBySale.get(sale._id) ?? [],
+					},
+					cost,
+				),
 			};
 		});
 	},
@@ -75,6 +89,7 @@ export const get = query({
 				};
 			}),
 		);
+		const cost = repairCost(device, parts);
 		return {
 			repair,
 			device,
@@ -82,9 +97,9 @@ export const get = query({
 				await ctx.db.get("purchase", device.purchaseId),
 			),
 			devicePhotoCount: await countPhotos(ctx, device._id),
-			sale: await findSale(ctx, repair._id),
 			parts,
-			cost: repairCost(device, parts),
+			cost,
+			...saleResult(await findSale(ctx, repair._id), cost),
 		};
 	},
 });
@@ -137,7 +152,7 @@ export const addPart = mutation({
 			throw new ConvexError(`"${part.title}" isn't available.`);
 		}
 		// A sold repair can still get parts, but not ones bought after it sold.
-		const sale = await findSale(ctx, repairId);
+		const sale = (await findSale(ctx, repairId))?.sale;
 		if (sale?.saleDate) {
 			const purchase = found(
 				await ctx.db.get("purchase", part.purchaseId),
@@ -214,14 +229,40 @@ function found<Row>(row: Row | null | undefined): Row {
 	return row;
 }
 
-// Pending until a sale lists it; then listed, or sold once the sale has a date.
-function repairStatus(sale: Doc<"sale"> | undefined | null) {
-	if (!sale) return "pending" as const;
-	return sale.saleDate ? ("sold" as const) : ("listed" as const);
+type InSale = {
+	sale: Doc<"sale">;
+	line: Doc<"saleItem">; // the line that sells the repair
+	lines: Doc<"saleItem">[]; // all of the sale's lines, in order
+};
+
+// A repair's status, and if it's in a sale, the sale and the profit. Pending
+// until a sale lists it; then listed, or sold once the sale has a date. A
+// listed repair's profit is what it would make at the listed price.
+function saleResult(inSale: InSale | null | undefined, cost: number) {
+	if (!inSale) {
+		return { status: "pending" as const, sale: null, profit: undefined };
+	}
+	const { sale, line, lines } = inSale;
+	const share = lineShares(sale, lines).get(line._id) ?? 0;
+	return {
+		status: sale.saleDate ? ("sold" as const) : ("listed" as const),
+		sale: {
+			_id: sale._id,
+			saleDate: sale.saleDate,
+			price: line.price,
+			share,
+		},
+		profit: repairProfit(line.price, share, cost),
+	};
 }
 
 /** The sale a repair is in, if any. A repair is in at most one sale. */
-async function findSale(ctx: QueryCtx, repairId: Id<"repair">) {
+async function findSale(
+	ctx: QueryCtx,
+	repairId: Id<"repair">,
+): Promise<InSale | null> {
 	const [line] = await repairLines(ctx, repairId);
-	return line ? found(await ctx.db.get("sale", line.saleId)) : null;
+	if (!line) return null;
+	const sale = found(await ctx.db.get("sale", line.saleId));
+	return { sale, line, lines: await linesOfSale(ctx, sale._id) };
 }

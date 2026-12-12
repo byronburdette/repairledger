@@ -1,6 +1,6 @@
 # Repair Ledger: Build Plan
 
-Status: **approved 2026-12-09**. Next: step 13.
+Status: **approved 2026-12-09**. Next: step 14.
 
 [SPEC.md](SPEC.md) says what to build. This file tracks the order and progress. Each step ends with something to test, a tick here, a line under "Session notes" if a later session needs to know something, and a commit.
 
@@ -51,7 +51,7 @@ No library is needed for the PWA manifest (built into Next.js), CSV export or da
 	- Test: make a sale with several line types and confirm its items no longer appear in the pickers.
 - [x] **12. Sale list and editing.** Listed vs. sold, line details, mark as sold, edit and delete.
 	- Test: list a repair, mark it sold, then delete the sale and see the items come back.
-- [ ] **13. Repair status and profit.** Derived Pending/Listed/Sold status and filter, with profit on the detail page.
+- [x] **13. Repair status and profit.** Derived Pending/Listed/Sold status and filter, with profit on the detail page.
 	- Test: check one repair's profit by hand.
 
 ### Reporting and finish
@@ -147,3 +147,8 @@ No library is needed for the PWA manifest (built into Next.js), CSV export or da
 	- The sale form's lines have an optional `saleItemId`, and the schema's output keeps it beside each line, so the edit page can tell kept lines from new ones.
 	- `lineName` and `saleName` (`src/lib/sale-names.ts`) name lines and sales; a scrap line is "Camera from Broken Pixel".
 	- `PageHeader` now wraps its buttons onto a second line when the title would get too narrow.
+- Step 13:
+	- `repair.list` and `repair.get` return `status`, `sale` (`{_id, saleDate, price, share}` or null) and `profit`. `saleResult` in `convex/repair.ts` works them out.
+	- `lineShares` (`convex/lib/sale.ts`) gives each line's share of fees and shipping by line ID. It needs all of the sale's lines in the order they were added: `linesOfSale` reads them by index, and a whole-table read without an index comes in the same order. The dashboard should use it too.
+	- `repairProfit` is in `convex/lib/repair.ts`. A listed repair shows its expected profit at the listed price. Only sold repairs should count in dashboard totals (SPEC: sales figures count only sales with a saleDate).
+	- The repairs list filters by status in the browser.

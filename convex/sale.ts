@@ -1,5 +1,5 @@
 import { ConvexError, v, type Infer, type ObjectType } from "convex/values";
-import type { Doc, Id } from "./_generated/dataModel";
+import type { Doc } from "./_generated/dataModel";
 import {
 	mutation,
 	query,
@@ -9,7 +9,7 @@ import {
 import { getItem, patchItem, type ItemRef } from "./lib/item";
 import { assertCents } from "./lib/money";
 import { repairCost } from "./lib/repair";
-import { repairLines } from "./lib/sale";
+import { linesOfSale, repairLines } from "./lib/sale";
 import { isDate, optionalText, requireText } from "./lib/validate";
 import { market } from "./schema";
 
@@ -106,7 +106,7 @@ export const get = query({
 		const saleId = ctx.db.normalizeId("sale", args.saleId);
 		const sale = saleId && (await ctx.db.get("sale", saleId));
 		if (!sale) return null;
-		const lines = await findLines(ctx, sale._id);
+		const lines = await linesOfSale(ctx, sale._id);
 		return {
 			sale,
 			lines: await Promise.all(
@@ -245,7 +245,7 @@ export const update = mutation({
 		// As in purchase.update: every saved line must be either kept or
 		// removed, so a line added in another tab is never lost.
 		const savedLines = new Map(
-			(await findLines(ctx, saleId)).map((line) => [line._id, line]),
+			(await linesOfSale(ctx, saleId)).map((line) => [line._id, line]),
 		);
 		for (const { saleItemId, price, note } of kept) {
 			const line = savedLines.get(saleItemId);
@@ -290,7 +290,7 @@ export const markSold = mutation({
 		if (!isDate(saleDate)) {
 			throw new ConvexError("Sale date isn't a valid date.");
 		}
-		for (const line of await findLines(ctx, saleId)) {
+		for (const line of await linesOfSale(ctx, saleId)) {
 			await checkLineDate(ctx, line, saleDate);
 		}
 		await ctx.db.patch("sale", saleId, {
@@ -306,7 +306,7 @@ export const remove = mutation({
 	handler: async (ctx, { saleId }) => {
 		const sale = await ctx.db.get("sale", saleId);
 		if (!sale) throw new ConvexError("This sale was already deleted.");
-		for (const line of await findLines(ctx, saleId)) {
+		for (const line of await linesOfSale(ctx, saleId)) {
 			await removeLine(ctx, line);
 		}
 		await ctx.db.delete("sale", saleId);
@@ -328,13 +328,6 @@ function checkSale(fields: ObjectType<typeof saleFields>) {
 		shippingCost: fields.shippingCost,
 		saleDate,
 	};
-}
-
-function findLines(ctx: QueryCtx, saleId: Id<"sale">) {
-	return ctx.db
-		.query("saleItem")
-		.withIndex("by_saleId", (q) => q.eq("saleId", saleId))
-		.collect();
 }
 
 // Deletes a line. Devices, parts and tools sold as is become available again.

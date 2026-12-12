@@ -16,6 +16,7 @@ import { TextLink } from "@/components/text-link";
 import { Card, CardContent } from "@/components/ui/card";
 import { formatDate } from "@/lib/dates";
 import { deviceTypeLabels } from "@/lib/options";
+import { cn } from "@/lib/utils";
 import { RepairNote } from "./repair-note";
 import { RepairParts } from "./repair-parts";
 
@@ -66,7 +67,8 @@ export function RepairDetail({ repairId }: { repairId: string }) {
 }
 
 function RepairView(loaded: LoadedRepair) {
-	const { repair, device, devicePurchase, parts, cost, sale } = loaded;
+	const { repair, device, devicePurchase, parts, cost, sale, profit } =
+		loaded;
 	const saleLink = sale && (
 		<TextLink href={`/sales/${sale._id}`}>
 			{sale.saleDate ? `Sold ${formatDate(sale.saleDate)}` : "Listed"}
@@ -90,7 +92,9 @@ function RepairView(loaded: LoadedRepair) {
 					<CardContent>
 						<dl className="grid grid-cols-2 gap-x-4 gap-y-5 sm:grid-cols-3">
 							<Fact label="Status">{saleLink ?? "Pending"}</Fact>
-							<Fact label="Cost so far">
+							<Fact
+								label={sale?.saleDate ? "Cost" : "Cost so far"}
+							>
 								<span className="font-medium tabular-nums">
 									{formatCents(cost)}
 								</span>
@@ -124,6 +128,16 @@ function RepairView(loaded: LoadedRepair) {
 					</CardContent>
 				</Card>
 
+				{sale && profit !== undefined && (
+					<ProfitCard
+						isSold={Boolean(sale.saleDate)}
+						price={sale.price}
+						share={sale.share}
+						cost={cost}
+						profit={profit}
+					/>
+				)}
+
 				<RepairParts
 					repairId={repair._id}
 					parts={parts}
@@ -146,5 +160,58 @@ function RepairView(loaded: LoadedRepair) {
 				</section>
 			</div>
 		</>
+	);
+}
+
+type ProfitCardProps = {
+	isSold: boolean;
+	price: number;
+	share: number;
+	cost: number;
+	profit: number;
+};
+
+// The profit worked out as a sum, so it can be checked by hand. A listed
+// repair shows what it would make at its listed price.
+function ProfitCard({ isSold, price, share, cost, profit }: ProfitCardProps) {
+	const rows = [
+		["Sale price", formatCents(price)],
+		["Share of fees and shipping", `−${formatCents(share)}`],
+		["Device and parts", `−${formatCents(cost)}`],
+	];
+	return (
+		<section aria-label="Profit">
+			<h2 className="mb-2 px-1 text-lg font-semibold">
+				{isSold ? "Profit" : "Expected profit"}
+			</h2>
+			<Card>
+				<CardContent>
+					<dl className="grid gap-2 text-sm">
+						{rows.map(([label, value]) => (
+							<div
+								key={label}
+								className="flex justify-between gap-4"
+							>
+								<dt className="text-muted-foreground">
+									{label}
+								</dt>
+								<dd className="tabular-nums">{value}</dd>
+							</div>
+						))}
+						<div className="flex justify-between gap-4 border-t pt-2 text-base font-semibold">
+							<dt>{isSold ? "Profit" : "Profit if it sells"}</dt>
+							<dd
+								className={cn(
+									"tabular-nums",
+									profit < 0 && "text-destructive",
+								)}
+							>
+								{formatCents(profit)}
+							</dd>
+						</div>
+					</dl>
+				</CardContent>
+			</Card>
+		</section>
 	);
 }

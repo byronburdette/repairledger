@@ -80,3 +80,26 @@ export function costShares(
 	const shipping = splitByPrice(sale.shippingCost, prices);
 	return prices.map((_, i) => fees[i] + shipping[i]);
 }
+
+/**
+ * Each line's share of its sale's fees and shipping, by line ID. `lines`
+ * must be all of the sale's lines in the order they were added.
+ */
+export function lineShares(
+	sale: { fees: number; shippingCost: number },
+	lines: Doc<"saleItem">[],
+): Map<Id<"saleItem">, number> {
+	const shares = costShares(
+		sale,
+		lines.map((line) => line.price),
+	);
+	return new Map(lines.map((line, index) => [line._id, shares[index]]));
+}
+
+/** A sale's lines in the order they were added. */
+export function linesOfSale(ctx: QueryCtx, saleId: Id<"sale">) {
+	return ctx.db
+		.query("saleItem")
+		.withIndex("by_saleId", (q) => q.eq("saleId", saleId))
+		.collect();
+}
