@@ -4,13 +4,14 @@ import {
 	NativeSelectOption,
 } from "@/components/ui/native-select";
 import { deviceTypeLabels } from "@/lib/options";
+import type { Status } from "./inventory";
 import type { Filters } from "@/lib/filter-items";
 
 type InventoryFiltersProps = {
 	filters: Filters;
 	onChange: (filters: Filters) => void;
-	showDisposed: boolean;
-	onShowDisposedChange: (showDisposed: boolean) => void;
+	status: Status;
+	onStatusChange: (status: Status) => void;
 };
 
 // React pattern: a "controlled" input shows a value from state, and its
@@ -19,8 +20,8 @@ type InventoryFiltersProps = {
 export function InventoryFilters({
 	filters,
 	onChange,
-	showDisposed,
-	onShowDisposedChange,
+	status,
+	onStatusChange,
 }: InventoryFiltersProps) {
 	// Makes a new object instead of changing the old one, which is how React
 	// knows that something changed.
@@ -40,13 +41,16 @@ export function InventoryFilters({
 			<NativeSelect
 				aria-label="Status"
 				className="w-full lg:w-auto"
-				value={showDisposed ? "disposed" : "available"}
+				value={status}
 				onChange={(event) =>
-					onShowDisposedChange(event.target.value === "disposed")
+					onStatusChange(event.target.value as Status)
 				}
 			>
 				<NativeSelectOption value="available">
 					Available
+				</NativeSelectOption>
+				<NativeSelectOption value="inRepair">
+					In a repair
 				</NativeSelectOption>
 				<NativeSelectOption value="disposed">
 					Disposed

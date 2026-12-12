@@ -46,6 +46,35 @@ export const listDisposed = query({
 	},
 });
 
+// Devices and parts being used in repairs, each with its repair's ID.
+export const listInRepair = query({
+	args: {},
+	handler: async (ctx) => {
+		const repairs = await ctx.db.query("repair").collect();
+		const repairParts = await ctx.db.query("repairPart").collect();
+		const repairIds = new Map<string, Id<"repair">>([
+			...repairs.map((row) => [row.deviceId, row._id] as const),
+			...repairParts.map((row) => [row.partId, row.repairId] as const),
+		]);
+
+		// Items in a repair are never available, so only those are read.
+		const devices = await ctx.db
+			.query("device")
+			.withIndex("by_isAvailable", (q) => q.eq("isAvailable", false))
+			.collect();
+		const parts = await ctx.db
+			.query("part")
+			.withIndex("by_isAvailable", (q) => q.eq("isAvailable", false))
+			.collect();
+		const inRepair = {
+			devices: devices.filter((row) => repairIds.has(row._id)),
+			parts: parts.filter((row) => repairIds.has(row._id)),
+			tools: [],
+		};
+		return await toRows(ctx, inRepair, repairIds);
+	},
+});
+
 // Records that an item was trashed or donated.
 export const dispose = mutation({
 	args: { item: itemRef, disposeDate: v.string() },
@@ -98,7 +127,11 @@ type Items = {
 
 // Combines the three tables into one list, with each item's purchase. In SQL
 // this would be a UNION ALL joined to purchase.
-async function toRows(ctx: QueryCtx, { devices, parts, tools }: Items) {
+async function toRows(
+	ctx: QueryCtx,
+	{ devices, parts, tools }: Items,
+	repairIds = new Map<string, Id<"repair">>(),
+) {
 	const purchases = await ctx.db.query("purchase").collect();
 	const images = await ctx.db.query("image").collect();
 
@@ -118,6 +151,7 @@ async function toRows(ctx: QueryCtx, { devices, parts, tools }: Items) {
 			title: item.title,
 			cost: item.cost,
 			disposeDate: item.disposeDate,
+			repairId: repairIds.get(item._id),
 			purchase: {
 				_id: purchase._id,
 				title: purchase.title,

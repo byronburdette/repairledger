@@ -21,6 +21,14 @@ export function InventoryRow({ item }: { item: InventoryItem }) {
 				<p className="font-medium">{item.title}</p>
 				<p className="text-sm text-muted-foreground">
 					{details.join(" · ")}
+					{item.repairId && (
+						<>
+							{" · "}
+							<TextLink href={`/repairs/${item.repairId}`}>
+								In a repair
+							</TextLink>
+						</>
+					)}
 				</p>
 				{item.itemType !== "part" && item.note && (
 					<p className="mt-1 text-sm">{item.note}</p>
@@ -46,10 +54,11 @@ export function InventoryRow({ item }: { item: InventoryItem }) {
 				<p className="font-medium tabular-nums">
 					{formatCents(item.cost)}
 				</p>
+				{/* An item in a repair can't be disposed of. */}
 				{item.disposeDate ? (
 					<UndoDisposeButton item={item} />
 				) : (
-					<DisposeButton item={item} />
+					!item.repairId && <DisposeButton item={item} />
 				)}
 			</div>
 		</li>

@@ -127,3 +127,4 @@ No library is needed for the PWA manifest (built into Next.js), CSV export or da
 	- Steps 11 and 12 have to keep a sold or listed repair out of the sale picker by looking for its `saleItem` row, because repairs have no `isAvailable`.
 	- Parts can still be added to or removed from a repair that's in a sale. Decide in step 12 whether a sold repair should be locked.
 	- Convex file names can't contain hyphens (`lib/photos.ts`, not `lib/image-count.ts`). Tests and typecheck don't catch it, only a running deployment does.
+	- Added after step 10: the inventory's Status filter also shows items in a repair (`inventory.listInRepair`), each linking to its repair. Once sales exist, it should leave out repairs that are sold, since their items have left inventory.

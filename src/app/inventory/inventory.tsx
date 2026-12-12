@@ -9,15 +9,28 @@ import { filterItems, noFilters, type Filters } from "@/lib/filter-items";
 import { InventoryFilters } from "./inventory-filters";
 import { InventoryRow } from "./inventory-row";
 
+const queries = {
+	available: api.inventory.listAvailable,
+	inRepair: api.inventory.listInRepair,
+	disposed: api.inventory.listDisposed,
+};
+
+export type Status = keyof typeof queries;
+
+const emptyText: Record<Status, string> = {
+	available:
+		"No items in inventory yet. They appear here when you add a purchase.",
+	inRepair: "No devices or parts are in a repair.",
+	disposed: "Nothing has been disposed of.",
+};
+
 export function Inventory() {
-	const [showDisposed, setShowDisposed] = useState(false);
+	const [status, setStatus] = useState<Status>("available");
 	const [filters, setFilters] = useState<Filters>(noFilters);
 
-	// Switching the query loads the other list. Convex keeps it up to date, so
+	// Switching the query loads another list. Convex keeps it up to date, so
 	// a disposed item leaves the list without any code here to remove it.
-	const items = useQuery(
-		showDisposed ? api.inventory.listDisposed : api.inventory.listAvailable,
-	);
+	const items = useQuery(queries[status]);
 
 	// The filtered list is calculated from the items and filters on each
 	// render, instead of being kept in state of its own.
@@ -28,17 +41,13 @@ export function Inventory() {
 			<InventoryFilters
 				filters={filters}
 				onChange={setFilters}
-				showDisposed={showDisposed}
-				onShowDisposedChange={setShowDisposed}
+				status={status}
+				onStatusChange={setStatus}
 			/>
 			{!items || !shown ? (
 				<p className="text-sm text-muted-foreground">Loading…</p>
 			) : items.length === 0 ? (
-				<EmptyState>
-					{showDisposed
-						? "Nothing has been disposed of."
-						: "No items in inventory yet. They appear here when you add a purchase."}
-				</EmptyState>
+				<EmptyState>{emptyText[status]}</EmptyState>
 			) : shown.length === 0 ? (
 				<EmptyState>No items match these filters.</EmptyState>
 			) : (

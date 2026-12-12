@@ -42,6 +42,11 @@ test("a repair takes its device and parts, and gives them back", async () => {
 	await t.mutation(api.repair.addPart, { repairId, partId: screen1._id });
 	await t.mutation(api.repair.addPart, { repairId, partId: screen2._id });
 	expect(await available()).toEqual(["Broken Pixel"]);
+	expect(await t.query(api.inventory.listInRepair)).toMatchObject([
+		{ title: "Pixel 8", itemType: "device", repairId },
+		{ title: "Screen", itemType: "part", repairId },
+		{ title: "Screen", itemType: "part", repairId },
+	]);
 
 	const loaded = await t.query(api.repair.get, { repairId });
 	expect(loaded).toMatchObject({
@@ -87,12 +92,13 @@ test("a repair takes its device and parts, and gives them back", async () => {
 	expect(await t.run((ctx) => ctx.db.query("repairPart").collect())).toEqual(
 		[],
 	);
+	expect(await t.query(api.inventory.listInRepair)).toEqual([]);
 	// And the device can be repaired again.
 	await start();
 });
 
 test("only an available device that isn't scrap can be repaired", async () => {
-	const { t, scrap, screen1, available, start } = await setup();
+	const { t, scrap, screen1, screen2, available, start } = await setup();
 	await expect(
 		t.mutation(api.repair.create, { deviceId: scrap._id }),
 	).rejects.toThrow(/scrap/);
@@ -104,6 +110,14 @@ test("only an available device that isn't scrap can be repaired", async () => {
 	// A part in a repair, or a device under repair, can't be disposed of.
 	const repairId = (await t.query(api.repair.list))[0]._id;
 	await t.mutation(api.repair.addPart, { repairId, partId: screen1._id });
+	// A disposed item is unavailable too, but isn't in a repair.
+	await t.mutation(api.inventory.dispose, {
+		item: { itemType: "part", itemId: screen2._id },
+		disposeDate: "2026-12-05",
+	});
+	expect(
+		(await t.query(api.inventory.listInRepair)).map((row) => row.title),
+	).toEqual(["Pixel 8", "Screen"]);
 	await expect(
 		t.mutation(api.inventory.dispose, {
 			item: { itemType: "part", itemId: screen1._id },
