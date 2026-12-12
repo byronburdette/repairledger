@@ -8,8 +8,9 @@ param(
 	[string]$ProjectDir = (Split-Path $PSScriptRoot -Parent),
 	[int]$Port = 3000,
 	[string]$Command = "npm run dev",
-	# Installed Edge and Chrome apps title their window "<app name> - <page>".
-	[string]$WindowPattern = "^Repair Ledger - ",
+	# Installed Edge and Chrome apps title their window "<app name> - <page>",
+	# or just "<app name>" when the page's title is the app name (the dashboard).
+	[string]$WindowPattern = "^Repair Ledger( - |$)",
 	[int]$GraceSeconds = 10
 )
 $ErrorActionPreference = "Stop"
@@ -34,6 +35,18 @@ public static class AppWindows {
 	[DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr window);
 	[DllImport("user32.dll", CharSet = CharSet.Unicode)]
 	static extern int GetWindowText(IntPtr window, StringBuilder text, int max);
+	// Titles of all visible windows, for the log.
+	public static string[] Titles() {
+		var titles = new System.Collections.Generic.List<string>();
+		EnumWindows((window, data) => {
+			if (!IsWindowVisible(window)) return true;
+			var title = new StringBuilder(512);
+			GetWindowText(window, title, 512);
+			if (title.Length > 0) titles.Add(title.ToString());
+			return true;
+		}, IntPtr.Zero);
+		return titles.ToArray();
+	}
 	// True if a visible window's title matches the pattern.
 	public static bool AnyOpen(string pattern) {
 		var found = false;
@@ -54,8 +67,15 @@ public static class AppWindows {
 $logDir = Join-Path $ProjectDir ".logs"
 New-Item -ItemType Directory -Force $logDir | Out-Null
 $log = Join-Path $logDir "app-server.log"
+# What this script decides, kept apart from the server's own output.
+$watchLog = Join-Path $logDir "app-window.log"
+function Write-Watch([string]$message) {
+	Add-Content -Path $watchLog -Value "$(Get-Date -Format "yyyy-MM-dd HH:mm:ss") $message"
+}
 $server = Start-Process cmd.exe -ArgumentList "/c $Command > `"$log`" 2>&1" `
 	-WorkingDirectory $ProjectDir -WindowStyle Hidden -PassThru
+
+Write-Watch "started the server (process $($server.Id))"
 
 # Wait for the app's window to close. A short grace period covers reloads
 # and closing one window while opening another.
@@ -66,6 +86,8 @@ while (-not $server.HasExited) {
 		$closedSince = $null
 	} elseif ($null -eq $closedSince) {
 		$closedSince = Get-Date
+		$titles = [AppWindows]::Titles() | Where-Object { $_ -match "Repair" }
+		Write-Watch "no app window; Repair windows: $($titles -join ' | ')"
 	} elseif (((Get-Date) - $closedSince).TotalSeconds -ge $GraceSeconds) {
 		break
 	}
@@ -74,5 +96,8 @@ while (-not $server.HasExited) {
 # Stop the server and everything it started (Next.js and Convex's local
 # backend). Convex keeps its data in SQLite, which is safe to stop at any time.
 if (-not $server.HasExited) {
+	Write-Watch "app window closed; stopping the server"
 	taskkill.exe /PID $server.Id /T /F | Out-Null
+} else {
+	Write-Watch "the server stopped by itself"
 }
