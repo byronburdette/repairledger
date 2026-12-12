@@ -125,7 +125,12 @@
 				</g>
 			</svg>
 			<h1>Starting Repair Ledger…</h1>
-			<div class="spinner" role="status" aria-label="Starting"></div>
+			<div
+				id="spinner"
+				class="spinner"
+				role="status"
+				aria-label="Starting"
+			></div>
 			<p id="status" aria-live="polite">
 				This takes a few seconds. The app opens by itself when
 				it&rsquo;s ready.
@@ -156,9 +161,35 @@
 			document
 				.getElementById("start")
 				.addEventListener("click", startServer);
+			// An update takes longer than a start, so the help waits for it.
+			let isUpdating = false;
 			setTimeout(() => {
-				document.getElementById("help").hidden = false;
+				if (!isUpdating) document.getElementById("help").hidden = false;
 			}, 15000);
+
+			// While scripts/app-start.mjs rebuilds the app after a code
+			// change, it answers this address in place of the app.
+			async function checkUpdating() {
+				if (isUpdating) return;
+				try {
+					const response = await fetch("/launcher-status", {
+						cache: "no-store",
+					});
+					if (!response.ok) return;
+					const { state } = await response.json();
+					if (state !== "updating") return;
+				} catch {
+					return;
+				}
+				isUpdating = true;
+				document.title = "Updating · Repair Ledger";
+				document.querySelector("h1").textContent =
+					"Updating Repair Ledger…";
+				document.getElementById("spinner").ariaLabel = "Updating";
+				document.getElementById("status").textContent =
+					"The app has changed since it last ran, so it's being rebuilt. This takes about 15 seconds, and the app opens by itself when it's done.";
+				document.getElementById("help").hidden = true;
+			}
 
 			// Reload as soon as the server answers. This request isn't a page
 			// load, so the service worker lets it through to the network.
@@ -176,6 +207,7 @@
 				} catch {
 					// Not up yet.
 				}
+				await checkUpdating();
 				setTimeout(check, 1000);
 			}
 			check();

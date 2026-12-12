@@ -13,7 +13,7 @@ I buy broken tech on eBay and Facebook Marketplace, repair it, and resell it. Bu
 - Tailwind CSS and shadcn/ui. Slick, modern, mobile-friendly UI.
 - Installable as an app from the browser (PWA manifest and icons) on both desktop and mobile
 	- Opening a shortcut while the app is open reuses its window.
-	- While it runs locally, opening the installed app starts the server if it's off: the app shows a "Starting…" page, starts the server through a `repairledger:` link, and reloads by itself once it's up. The server stops shortly after the app's window closes. A server started by hand is never stopped. This is local-only and comes out when the app is hosted.
+	- While it runs locally, opening the installed app starts the server if it's off: the app shows a "Starting…" page, starts the server through a `repairledger:` link, and reloads by itself once it's up. It runs the production build, rebuilding first (with an "Updating…" page) when the code has changed. The server stops shortly after the app's window closes. A server started by hand is never stopped. This is local-only and comes out when the app is hosted.
 - Backups: `npm run backup` saves the whole database, images included, to a dated ZIP in `backups/`, and `npm run restore` puts one back. README.md explains both.
 - Errors: unknown addresses get a "Page not found" page, a page that fails shows the error with a Try again button, and a notice says when the database can't be reached.
 - Single user (just me). Runs locally for now. Don't build any hosting features yet.

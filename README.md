@@ -5,7 +5,9 @@ Tracks the expenses, inventory and profit of a tech repair business. It runs on 
 ## Running it
 
 - Open **Repair Ledger** from the Start menu. It shows "Starting…" while the server starts, then opens by itself. The server stops about 10 seconds after you close the app.
-- Or run `npm run dev` and go to http://localhost:3000.
+	- It runs the production build, which uses far less memory than `npm run dev` (about 350 MB instead of 1.8 GB).
+	- If the code has changed since the last build, it shows "Updating…" and rebuilds first (10–30 seconds). If the build fails, it opens in development mode instead, and `.logs/next.log` says why.
+- Or run `npm run dev` and go to http://localhost:3000. Use this while changing the code: pages update as you save.
 - The server's output is in `.logs`: `next.log` (web server), `convex.log` (database) and `app-window.log` (when the app's server was started and stopped).
 
 ## Backing up

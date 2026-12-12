@@ -7,9 +7,14 @@
 param(
 	[string]$ProjectDir = (Split-Path $PSScriptRoot -Parent),
 	[int]$Port = 3000,
-	# The same two programs as `npm run dev`, started separately. Through
-	# `convex dev --start`, Next.js gets a console window of its own.
-	[string[]]$Commands = @("npx convex dev", "npx next dev"),
+	# The database, and the web server's production build (app-start.mjs
+	# rebuilds it when the code has changed). Each logs to .logs/<name>.log.
+	# They're started separately because through `convex dev --start`,
+	# Next.js gets a console window of its own.
+	[hashtable]$Commands = @{
+		convex = "npx convex dev"
+		next   = "node scripts/app-start.mjs $Port"
+	},
 	# Installed Edge and Chrome apps title their window "<app name> - <page>",
 	# or just "<app name>" when the page's title is the app name (the dashboard).
 	[string]$WindowPattern = "^Repair Ledger( - |$)",
@@ -73,10 +78,9 @@ $watchLog = Join-Path $logDir "app-window.log"
 function Write-Watch([string]$message) {
 	Add-Content -Path $watchLog -Value "$(Get-Date -Format "yyyy-MM-dd HH:mm:ss") $message"
 }
-$servers = foreach ($command in $Commands) {
-	# "npx convex dev" logs to convex.log, "npx next dev" to next.log.
-	$log = Join-Path $logDir "$(($command -split " ")[1]).log"
-	Start-Process cmd.exe -ArgumentList "/c $command > `"$log`" 2>&1" `
+$servers = foreach ($name in $Commands.Keys) {
+	$log = Join-Path $logDir "$name.log"
+	Start-Process cmd.exe -ArgumentList "/c $($Commands[$name]) > `"$log`" 2>&1" `
 		-WorkingDirectory $ProjectDir -WindowStyle Hidden -PassThru
 }
 function Test-Running { -not ($servers | Where-Object HasExited) }
