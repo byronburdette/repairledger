@@ -111,6 +111,7 @@ No library is needed for the PWA manifest (built into Next.js), CSV export or da
 	- Purchase dates are checked against dispose dates (`checkDisposeDates`) and sale dates (`checkSaleDates`) in `purchase.ts`.
 	- When adding shadcn components, answer "no" to overwriting existing ones, since some are customized.
 	- Added after step 7: with a single item, typing the total cost fills in the item's cost (`copyCostToOnlyItem` in `purchase-form.tsx`). Adding a second item to a new purchase clears the first one's copied cost.
+	- Added after step 12: typing the purchase title fills in the first item's title the same way (`copyTitleToFirstItem`).
 - Step 8:
 	- `convex/lib/item.ts` has `itemRef` (an item type plus its ID, for functions that take any kind of item), `getItem` and `patchItem`. Use `patchItem` to change `isAvailable` in steps 10 to 12.
 	- `inventory.listAvailable` returns all three kinds of item with their purchase, and can feed the repair and sale pickers.

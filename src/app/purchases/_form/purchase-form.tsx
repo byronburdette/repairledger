@@ -111,6 +111,20 @@ export function PurchaseForm({
 		});
 	}
 
+	// The first item is often the thing the purchase is named after, so typing
+	// the purchase's title fills in its title too, until it's given its own.
+	const titleInput = register("title");
+	function copyTitleToFirstItem(oldTitle: string, newTitle: string) {
+		if (itemCount === 0) return;
+		const name = items.fields.length ? "items.0.title" : "groups.0.title";
+		const itemTitle = getValues(name);
+		if (itemTitle.trim() && itemTitle.trim() !== oldTitle.trim()) return;
+		setValue(name, newTitle, {
+			shouldDirty: true,
+			shouldValidate: isSubmitted,
+		});
+	}
+
 	function addGroup() {
 		// The first item no longer takes the whole cost, so let it be entered.
 		// Saved items keep theirs.
@@ -154,7 +168,16 @@ export function PurchaseForm({
 							id="title"
 							autoComplete="off"
 							aria-invalid={Boolean(errors.title)}
-							{...register("title")}
+							{...titleInput}
+							onChange={(event) => {
+								// Read before titleInput replaces it.
+								const oldTitle = getValues("title");
+								void titleInput.onChange(event);
+								copyTitleToFirstItem(
+									oldTitle,
+									event.target.value,
+								);
+							}}
 						/>
 					</FormField>
 					<FormField
