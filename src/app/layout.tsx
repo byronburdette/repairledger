@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { AppNav } from "@/components/app-nav";
+import { ConnectionNotice } from "@/components/connection-notice";
 import { ServiceWorker } from "@/components/service-worker";
 import { ThemeProvider } from "@/components/theme-provider";
 import { Toaster } from "@/components/ui/sonner";
@@ -55,7 +56,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
 						<AppNav />
 						{/* Bottom padding keeps content clear of the phone bar. */}
 						<main className="min-w-0 flex-1 px-4 pt-6 pb-[calc(6rem+env(safe-area-inset-bottom))] md:px-8 md:py-8">
-							<div className="mx-auto max-w-5xl">{children}</div>
+							<div className="mx-auto max-w-5xl">
+								<ConnectionNotice />
+								{children}
+							</div>
 						</main>
 					</ConvexClientProvider>
 					<Toaster position="top-center" />

@@ -1,6 +1,6 @@
 # Repair Ledger: Build Plan
 
-Status: **approved 2026-12-09**. Next: step 18.
+Status: **approved 2026-12-09**. All 18 steps done.
 
 [SPEC.md](SPEC.md) says what to build. This file tracks the order and progress. Each step ends with something to test, a tick here, a line under "Session notes" if a later session needs to know something, and a commit.
 
@@ -64,7 +64,7 @@ No library is needed for the PWA manifest (built into Next.js), CSV export or da
 	- Test: open them in a spreadsheet, and confirm an item bought in one year and sold in the next is in the first year's inventory.
 - [x] **17. Installable app.** Manifest and icons.
 	- Test: install it from the browser on desktop. Phone installation is tested after hosting (see below).
-- [ ] **18. Backup and final pass.** Document and try a Convex export and restore, then check every view for mobile layout, empty states and errors.
+- [x] **18. Backup and final pass.** Document and try a Convex export and restore, then check every view for mobile layout, empty states and errors.
 	- Test: restore a backup into a clean deployment.
 
 ## Known limits while running locally
@@ -190,3 +190,9 @@ No library is needed for the PWA manifest (built into Next.js), CSV export or da
 	- Tested on the isolated copy: exported it (15 images, 206 documents), restored into a brand-new deployment in a third folder (`scratchpad/restoreapp`, its own `.convex`, port 3214), exported that, and all 36 files in the two ZIPs were byte-identical, so IDs, `_creationTime` and images survive. Restoring over existing data with `--yes` also worked.
 	- A new folder with `CONVEX_AGENT_MODE=anonymous` gets its own deployment in its own `.convex/local/default`, on the next free ports.
 	- `README.md` has the backup, restore and new-computer steps.
+- Step 18, part 2 (final pass):
+	- Swept every page (lists, forms, detail and edit pages, bad IDs, an unknown address) at 320, 390 and 1280px, with test data and with an empty database (`scratchpad/pw/sweep.cjs`): no sideways overflow and no console errors. Screenshots checked by eye, including dark mode.
+	- Added `src/app/not-found.tsx` (unknown addresses, status 404, inside the layout) and `src/app/error.tsx` (a page that crashes, including a Convex query that throws, with Try again). This Next.js version passes `error: unknown` and `retry` to `error.tsx`; `reset` is the old name and doesn't re-fetch.
+	- `src/components/connection-notice.tsx`: after 3 seconds without a connection to Convex (`useConvexConnectionState`), an amber notice above the page says the database can't be reached. Convex keeps showing the last results and queues changes until it reconnects, so without it a save just seems to hang. Tested by stopping a test backend: it appeared after ~3s and went away by itself when the backend was back.
+	- Error tests used a query made to throw in the empty copy only, then put back.
+	- Testing tips: two `next dev` can't run in the same folder at once. Turbopack won't resolve `node_modules` through a junction outside the project folder, so to point a copy's web server at another database, override `NEXT_PUBLIC_CONVEX_URL` in the environment instead. `TaskStop` on `npx next dev` can leave `start-server.js` running; stop it by command line.
