@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { AppNav } from "@/components/app-nav";
+import { ServiceWorker } from "@/components/service-worker";
 import { ThemeProvider } from "@/components/theme-provider";
 import { Toaster } from "@/components/ui/sonner";
 import { ConvexClientProvider } from "./convex-client-provider";
@@ -58,6 +59,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
 						</main>
 					</ConvexClientProvider>
 					<Toaster position="top-center" />
+					<ServiceWorker />
 				</ThemeProvider>
 			</body>
 		</html>

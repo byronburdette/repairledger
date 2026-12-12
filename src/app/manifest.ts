@@ -13,6 +13,9 @@ export default function manifest(): MetadataRoute.Manifest {
 		start_url: "/",
 		scope: "/",
 		display: "standalone", // its own window, without the browser's bars
+		// Opening the app or one of its shortcuts while it's already open
+		// reuses that window and goes to the page, instead of opening another.
+		launch_handler: { client_mode: ["navigate-existing", "auto"] },
 		background_color: "#ffffff", // shown while the app starts
 		theme_color: "#ffffff",
 		icons: [

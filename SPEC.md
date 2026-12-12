@@ -12,6 +12,8 @@ I buy broken tech on eBay and Facebook Marketplace, repair it, and resell it. Bu
 - Convex for the database and file storage (images), running as a local deployment for now. I'll move to Convex cloud when I host the front end on Vercel later. I know SQL well, so when a Convex concept differs from how I'd do it in SQL, briefly point that out.
 - Tailwind CSS and shadcn/ui. Slick, modern, mobile-friendly UI.
 - Installable as an app from the browser (PWA manifest and icons) on both desktop and mobile
+	- Opening a shortcut while the app is open reuses its window.
+	- While it runs locally, opening the installed app starts the server if it's off: the app shows a "Starting…" page, starts the server through a `repairledger:` link, and reloads by itself once it's up. The server stops shortly after the app's window closes. A server started by hand is never stopped. This is local-only and comes out when the app is hosted.
 - Single user (just me). Runs locally for now. Don't build any hosting features yet.
 - Suggest any other libraries (forms, charts, etc.) and explain why before building.
 - use prettier. I want to use tabs instead of spaces. I want tabWidth=4

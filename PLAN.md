@@ -176,3 +176,12 @@ No library is needed for the PWA manifest (built into Next.js), CSV export or da
 	- The title bar colour follows the system's light or dark mode (`viewport.themeColor`), not the in-app theme switch.
 	- Edge's `Page.getInstallabilityErrors` reports no errors on localhost. Playwright's default context is private browsing, which always reports `in-incognito`; use a persistent profile to check.
 	- The installed app is a window onto `http://localhost:3000`, so `npm run dev` must be running for it to open.
+	- Added after step 17: `launch_handler` (`navigate-existing`) makes shortcuts reuse the open window. Edge only applies manifest changes to an installed app after reinstalling it, or eventually by itself.
+	- Added after step 17, the self-starting server:
+		- `public/sw.js` is a service worker that only handles page loads, network first. When the server is down it serves `public/offline.html`, which is cached at install and refreshed after an online page load. `src/components/service-worker.tsx` registers it.
+		- `offline.html` opens `repairledger:start` once the page has loaded, at most once a minute, then checks `/manifest.webmanifest` every second and reloads when the server answers. After 15 seconds it shows a Start server button.
+		- `scripts/register-launcher.ps1` registers the `repairledger:` link type for the current Windows user (`-Remove` takes it out). It runs `scripts/app-server.vbs`, which runs `scripts/app-server.ps1` hidden.
+		- `app-server.ps1` exits if port 3000 is already in use. Otherwise it runs `npm run dev` hidden, logging to `.logs/app-server.log`, and stops it (`taskkill /T`) 10 seconds after no window titled "Repair Ledger - …" is open. Installed Edge apps title their window "<app name> - <page title>".
+		- Edge installs the app as a Windows app package (`pwahelper.exe`), so its own Start menu entry can't be pointed at a script. That's why the page starts the server instead of a shortcut.
+		- Tested on the isolated copy with parameters (`-ProjectDir`, `-Port`, `-Command`, `-WindowPattern`) and a stand-in window. The real `npm run dev` started this way is tested by the user.
+		- Before hosting: remove the service worker registration, `sw.js`, `offline.html`, the `scripts/app-server.*` files, and run `register-launcher.ps1 -Remove`.

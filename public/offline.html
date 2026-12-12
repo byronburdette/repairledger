@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Starting · Repair Ledger</title>
+		<!-- Shown by the service worker (sw.js) when the local server isn't
+		     running. Everything is inline, because nothing else can load
+		     until the server is up. -->
+		<style>
+			:root {
+				color-scheme: light;
+				--bg: #ffffff;
+				--fg: #0a0a0a;
+				--muted: #737373;
+				--accent: #145ec1;
+				--border: #e5e5e5;
+			}
+			:root.dark {
+				color-scheme: dark;
+				--bg: #0a0a0a;
+				--fg: #fafafa;
+				--muted: #a1a1a1;
+				--accent: #5b9cf5;
+				--border: #262626;
+			}
+			body {
+				margin: 0;
+				min-height: 100vh;
+				display: grid;
+				place-items: center;
+				background: var(--bg);
+				color: var(--fg);
+				font-family:
+					system-ui,
+					-apple-system,
+					"Segoe UI",
+					sans-serif;
+				text-align: center;
+			}
+			main {
+				display: flex;
+				flex-direction: column;
+				align-items: center;
+				gap: 12px;
+				padding: 24px;
+				max-width: 26rem;
+			}
+			h1 {
+				margin: 8px 0 0;
+				font-size: 1.25rem;
+				font-weight: 600;
+			}
+			p {
+				margin: 0;
+				color: var(--muted);
+				font-size: 0.875rem;
+				line-height: 1.5;
+			}
+			.spinner {
+				width: 20px;
+				height: 20px;
+				border: 2px solid var(--border);
+				border-top-color: var(--accent);
+				border-radius: 50%;
+				animation: spin 0.8s linear infinite;
+			}
+			@keyframes spin {
+				to {
+					transform: rotate(360deg);
+				}
+			}
+			@media (prefers-reduced-motion: reduce) {
+				.spinner {
+					animation-duration: 3s;
+				}
+			}
+			button {
+				margin-top: 4px;
+				padding: 8px 16px;
+				border: 0;
+				border-radius: 8px;
+				background: var(--accent);
+				color: #fff;
+				font: inherit;
+				font-size: 0.875rem;
+				font-weight: 500;
+				cursor: pointer;
+			}
+			code {
+				font-size: 0.8125rem;
+			}
+		</style>
+		<script>
+			// Match the theme chosen in the app (next-themes saves it here).
+			const theme = localStorage.getItem("theme");
+			const dark =
+				theme === "dark" ||
+				(theme !== "light" &&
+					matchMedia("(prefers-color-scheme: dark)").matches);
+			document.documentElement.classList.toggle("dark", dark);
+		</script>
+	</head>
+	<body>
+		<main>
+			<svg
+				width="72"
+				height="72"
+				aria-hidden="true"
+				xmlns="http://www.w3.org/2000/svg"
+				viewBox="0 0 512 512"
+			>
+				<rect width="512" height="512" rx="112" fill="#145ec1" />
+				<g
+					transform="translate(71.68 71.68) scale(15.36)"
+					fill="none"
+					stroke="#fff"
+					stroke-width="2.75"
+					stroke-linecap="round"
+					stroke-linejoin="round"
+				>
+					<path
+						d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.106-3.105c.32-.322.863-.22.983.218a6 6 0 0 1-8.259 7.057l-7.91 7.91a1 1 0 0 1-2.999-3l7.91-7.91a6 6 0 0 1 7.057-8.259c.438.12.54.662.219.984z"
+					/>
+				</g>
+			</svg>
+			<h1>Starting Repair Ledger…</h1>
+			<div class="spinner" role="status" aria-label="Starting"></div>
+			<p id="status" aria-live="polite">
+				This takes a few seconds. The app opens by itself when
+				it&rsquo;s ready.
+			</p>
+			<div id="help" hidden>
+				<p>
+					Still waiting? Start the server, or run
+					<code>npm run dev</code> in the project folder.
+				</p>
+				<button id="start" type="button">Start server</button>
+			</div>
+		</main>
+		<script>
+			// Opens a repairledger: link, which Windows hands to
+			// scripts/app-server.vbs (registered by
+			// scripts/register-launcher.ps1). The browser asks the first time.
+			const asked = "repairledger-start-asked";
+			function startServer() {
+				sessionStorage.setItem(asked, String(Date.now()));
+				location.href = "repairledger:start";
+			}
+			// Ask once a minute at most, so a reload doesn't ask again. Waiting for
+			// the page to finish loading keeps the link from interrupting it.
+			addEventListener("load", () => {
+				const last = Number(sessionStorage.getItem(asked) ?? 0);
+				if (Date.now() - last > 60000) startServer();
+			});
+			document
+				.getElementById("start")
+				.addEventListener("click", startServer);
+			setTimeout(() => {
+				document.getElementById("help").hidden = false;
+			}, 15000);
+
+			// Reload as soon as the server answers. This request isn't a page
+			// load, so the service worker lets it through to the network.
+			async function check() {
+				try {
+					const response = await fetch("/manifest.webmanifest", {
+						cache: "no-store",
+					});
+					if (response.ok) {
+						document.getElementById("status").textContent =
+							"Opening…";
+						location.reload();
+						return;
+					}
+				} catch {
+					// Not up yet.
+				}
+				setTimeout(check, 1000);
+			}
+			check();
+		</script>
+	</body>
+</html>
