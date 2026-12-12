@@ -34,7 +34,7 @@ Records keep their IDs, so links between purchases, items, repairs, sales and im
 
 ## Viewing the data
 
-Convex has its own dashboard, which is like a database client such as DBeaver. It runs on this computer while the database does.
+Convex has its own dashboard. It runs on this computer while the database does.
 
 ### Opening it
 
