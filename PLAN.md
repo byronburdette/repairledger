@@ -1,6 +1,6 @@
 # Repair Ledger: Build Plan
 
-Status: **approved 2026-12-09**. Next: step 17.
+Status: **approved 2026-12-09**. Next: step 18.
 
 [SPEC.md](SPEC.md) says what to build. This file tracks the order and progress. Each step ends with something to test, a tick here, a line under "Session notes" if a later session needs to know something, and a commit.
 
@@ -62,7 +62,7 @@ No library is needed for the PWA manifest (built into Next.js), CSV export or da
 	- Test: the charts match the figures from step 14.
 - [x] **16. Yearly export.** CSVs of purchases, sales and year-end inventory for a chosen year.
 	- Test: open them in a spreadsheet, and confirm an item bought in one year and sold in the next is in the first year's inventory.
-- [ ] **17. Installable app.** Manifest and icons.
+- [x] **17. Installable app.** Manifest and icons.
 	- Test: install it from the browser on desktop. Phone installation is tested after hosting (see below).
 - [ ] **18. Backup and final pass.** Document and try a Convex export and restore, then check every view for mobile layout, empty states and errors.
 	- Test: restore a backup into a clean deployment.
@@ -170,3 +170,9 @@ No library is needed for the PWA manifest (built into Next.js), CSV export or da
 	- `analyze` in `convex/lib/figures.ts` is `computeFigures` plus the rows behind it (`stock`, `soldLines`, `shares`). The dashboard query still sends only the figures.
 	- The browser builds the CSVs (`src/lib/csv.ts`): amounts as plain numbers (`12.50`), a Total row, CRLF endings and a UTF-8 BOM for Excel. Text starting with `=`, `+`, `-` or `@` gets a leading `'` so a spreadsheet can't run it as a formula.
 	- The sales file has one row per sold line, with its share of fees and shipping, so its Net column adds up exactly.
+- Step 17:
+	- `src/app/manifest.ts` is the web app manifest, with shortcuts to Add purchase, Add sale and Inventory. Icons: `public/icons/` (192, 512 and a maskable 512), `src/app/icon.svg` for the browser tab (it replaced Next's `favicon.ico`) and `src/app/apple-icon.png`.
+	- The icons are a white Lucide wrench on the app's blue (`#145ec1`, which is `--primary` in light mode). They were drawn as SVG and rendered to PNG with Playwright in the scratchpad, so no image library was added. To change them, edit the SVG and render again at the same sizes.
+	- The title bar colour follows the system's light or dark mode (`viewport.themeColor`), not the in-app theme switch.
+	- Edge's `Page.getInstallabilityErrors` reports no errors on localhost. Playwright's default context is private browsing, which always reports `in-incognito`; use a persistent profile to check.
+	- The installed app is a window onto `http://localhost:3000`, so `npm run dev` must be running for it to open.

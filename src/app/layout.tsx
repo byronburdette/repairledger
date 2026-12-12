@@ -20,10 +20,21 @@ export const metadata: Metadata = {
 	// Each page sets its own title, which replaces the %s.
 	title: { template: "%s · Repair Ledger", default: "Repair Ledger" },
 	description: "Expenses, inventory and profit for a tech repair business",
+	// For iPhones and iPads, which read these instead of the manifest.
+	appleWebApp: { capable: true, title: "Repair Ledger" },
 };
 
-// Lets the bottom bar's background extend under a phone's home indicator.
-export const viewport: Viewport = { viewportFit: "cover" };
+export const viewport: Viewport = {
+	// Lets the bottom bar's background extend under a phone's home indicator.
+	viewportFit: "cover",
+	// The installed app's title bar follows the system's light or dark mode.
+	// (The in-app theme switch can't change it, because this is set in HTML
+	// before the page knows which theme was chosen.)
+	themeColor: [
+		{ media: "(prefers-color-scheme: light)", color: "#ffffff" },
+		{ media: "(prefers-color-scheme: dark)", color: "#0a0a0a" },
+	],
+};
 
 // Next.js wraps every page in this layout. It's a "server component" (the
 // default), which runs on the server and sends finished HTML to the browser.
