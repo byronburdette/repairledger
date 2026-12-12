@@ -157,6 +157,8 @@ image {
 - isAvailable only controls what shows in selection lists. It flips to false automatically when an item is sold through a saleItem row, added to a repairPart row, put under repair or disposed of, and back to true if that is undone. Scrap lines don't change it.
 - Deletes are blocked while something depends on the row (for example, a purchase with a sold item). Deleting an image also deletes its stored file.
 - Derived repair status: no sale = Pending; in a sale with no sale date = Listed; in a sale with a sale date = Sold.
+- A sale can be edited or deleted at any time. Removing a line or deleting the sale makes a device, part or tool sold as is available again, and puts a repair back to Pending.
+- A sold repair's parts can still be added or removed. Its page warns that it has been sold, removing a part asks first, and a part bought after the sale date can't be added.
 
 ## Calculations (never stored)
 

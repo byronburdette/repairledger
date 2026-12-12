@@ -13,6 +13,7 @@ import {
 	hasRepair,
 	hasScrapLines,
 } from "./lib/dependents";
+import type { ItemRef } from "./lib/item";
 import { countPhotos } from "./lib/photos";
 import { firstSaleDate, saleLinesOf } from "./lib/sale";
 import { assertCents, formatCents, splitEvenly } from "./lib/money";
@@ -127,6 +128,9 @@ export const get = query({
 		if (!purchase) return null;
 
 		const { devices, parts, tools } = await getItems(ctx, purchase._id);
+		// An unavailable item is in a repair, in a sale, or disposed of.
+		const sale = (item: { isAvailable: boolean }, ref: ItemRef) =>
+			item.isAvailable ? undefined : findDirectSale(ctx, ref);
 		return {
 			purchase,
 			devices: await Promise.all(
@@ -136,6 +140,10 @@ export const get = query({
 					repairId: device.isAvailable
 						? undefined
 						: await findDeviceRepair(ctx, device._id),
+					sale: await sale(device, {
+						itemType: "device",
+						itemId: device._id,
+					}),
 				})),
 			),
 			parts: await Promise.all(
@@ -144,9 +152,21 @@ export const get = query({
 					repairId: part.isAvailable
 						? undefined
 						: await findPartRepair(ctx, part._id),
+					sale: await sale(part, {
+						itemType: "part",
+						itemId: part._id,
+					}),
 				})),
 			),
-			tools,
+			tools: await Promise.all(
+				tools.map(async (tool) => ({
+					...tool,
+					sale: await sale(tool, {
+						itemType: "tool",
+						itemId: tool._id,
+					}),
+				})),
+			),
 		};
 	},
 });
@@ -332,6 +352,31 @@ async function findDeviceRepair(ctx: QueryCtx, deviceId: Id<"device">) {
 		.withIndex("by_deviceId", (q) => q.eq("deviceId", deviceId))
 		.first();
 	return repair?._id;
+}
+
+// The sale that sells an item as is (not as part of a repair or as scrap).
+async function findDirectSale(ctx: QueryCtx, ref: ItemRef) {
+	const lines = ctx.db.query("saleItem");
+	const line =
+		ref.itemType === "device"
+			? await lines
+					.withIndex("by_deviceId", (q) =>
+						q.eq("deviceId", ref.itemId),
+					)
+					.first()
+			: ref.itemType === "part"
+				? await lines
+						.withIndex("by_partId", (q) =>
+							q.eq("partId", ref.itemId),
+						)
+						.first()
+				: await lines
+						.withIndex("by_toolId", (q) =>
+							q.eq("toolId", ref.itemId),
+						)
+						.first();
+	const sale = line && (await ctx.db.get("sale", line.saleId));
+	return sale ? { _id: sale._id, saleDate: sale.saleDate } : undefined;
 }
 
 async function findPartRepair(ctx: QueryCtx, partId: Id<"part">) {

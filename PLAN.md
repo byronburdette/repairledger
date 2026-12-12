@@ -1,6 +1,6 @@
 # Repair Ledger: Build Plan
 
-Status: **approved 2026-12-09**. Next: step 12.
+Status: **approved 2026-12-09**. Next: step 13.
 
 [SPEC.md](SPEC.md) says what to build. This file tracks the order and progress. Each step ends with something to test, a tick here, a line under "Session notes" if a later session needs to know something, and a commit.
 
@@ -49,7 +49,7 @@ No library is needed for the PWA manifest (built into Next.js), CSV export or da
 	- Test: the device and its parts leave the available list, and return when the repair is deleted.
 - [x] **11. Create a sale.** Form with all five line types, fees, shipping and an optional sale date.
 	- Test: make a sale with several line types and confirm its items no longer appear in the pickers.
-- [ ] **12. Sale list and editing.** Listed vs. sold, line details, mark as sold, edit and delete.
+- [x] **12. Sale list and editing.** Listed vs. sold, line details, mark as sold, edit and delete.
 	- Test: list a repair, mark it sold, then delete the sale and see the items come back.
 - [ ] **13. Repair status and profit.** Derived Pending/Listed/Sold status and filter, with profit on the detail page.
 	- Test: check one repair's profit by hand.
@@ -137,3 +137,12 @@ No library is needed for the PWA manifest (built into Next.js), CSV export or da
 	- Inventory has a Listed status (`inventory.listListed`), and "In a repair" leaves out repairs that are in a sale. Listed items say "Listed" without a link until step 12 adds sale pages.
 	- `sale-list.tsx` is basic: date or Listed, number of items, market and total.
 	- In `q.eq("saleDate", undefined)`, an index can match a missing field. It's used to find listed sales.
+- Step 12:
+	- `sale.get`, `sale.update`, `sale.markSold` and `sale.remove` are in `convex/sale.ts`. `update` works like `purchase.update`: every saved line must be either kept or removed. Removing a device, part or tool line, or deleting the sale, makes the item available again.
+	- `lineLink` turns a `saleItem` row into its `lineType` and item ID. `lineInfo` loads what a line sells, with its cost and latest purchase date.
+	- A sold repair's parts can still change (decided in this step). The repair page warns that it's sold, asks before removing a part, and `repair.addPart` refuses a part bought after the sale date.
+	- `repair.list` returns `status` (pending, listed or sold) and `saleId`, and `repair.get` returns `sale`. Step 13 still needs the status filter and the profit.
+	- `purchase.get` returns `sale` for items sold as is, and the purchase page links to it. Inventory's Listed rows link to their sale.
+	- The sale form's lines have an optional `saleItemId`, and the schema's output keeps it beside each line, so the edit page can tell kept lines from new ones.
+	- `lineName` and `saleName` (`src/lib/sale-names.ts`) name lines and sales; a scrap line is "Camera from Broken Pixel".
+	- `PageHeader` now wraps its buttons onto a second line when the title would get too narrow.

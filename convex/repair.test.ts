@@ -65,6 +65,8 @@ test("a repair takes its device and parts, and gives them back", async () => {
 			deviceType: "phone",
 			partCount: 2,
 			cost: 4000,
+			status: "pending",
+			saleId: undefined,
 		},
 	]);
 

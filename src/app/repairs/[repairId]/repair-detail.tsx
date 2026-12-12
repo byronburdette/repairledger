@@ -14,6 +14,7 @@ import { ImageGallery } from "@/components/images/image-gallery";
 import { PageHeader } from "@/components/page-header";
 import { TextLink } from "@/components/text-link";
 import { Card, CardContent } from "@/components/ui/card";
+import { formatDate } from "@/lib/dates";
 import { deviceTypeLabels } from "@/lib/options";
 import { RepairNote } from "./repair-note";
 import { RepairParts } from "./repair-parts";
@@ -65,16 +66,30 @@ export function RepairDetail({ repairId }: { repairId: string }) {
 }
 
 function RepairView(loaded: LoadedRepair) {
-	const { repair, device, devicePurchase, parts, cost } = loaded;
+	const { repair, device, devicePurchase, parts, cost, sale } = loaded;
+	const saleLink = sale && (
+		<TextLink href={`/sales/${sale._id}`}>
+			{sale.saleDate ? `Sold ${formatDate(sale.saleDate)}` : "Listed"}
+		</TextLink>
+	);
 	return (
 		<>
 			<PageHeader title={device.title} />
 			<div className="flex flex-col gap-6">
+				{sale?.saleDate && (
+					<p className="rounded-xl border border-amber-500/50 bg-amber-500/10 px-4 py-3 text-sm">
+						This repair has been sold. Adding or removing parts
+						changes its cost, and so the profit on{" "}
+						<TextLink href={`/sales/${sale._id}`}>
+							its sale
+						</TextLink>
+						.
+					</p>
+				)}
 				<Card>
 					<CardContent>
 						<dl className="grid grid-cols-2 gap-x-4 gap-y-5 sm:grid-cols-3">
-							{/* Step 13 works out the real status. */}
-							<Fact label="Status">Pending</Fact>
+							<Fact label="Status">{saleLink ?? "Pending"}</Fact>
 							<Fact label="Cost so far">
 								<span className="font-medium tabular-nums">
 									{formatCents(cost)}
@@ -109,7 +124,11 @@ function RepairView(loaded: LoadedRepair) {
 					</CardContent>
 				</Card>
 
-				<RepairParts repairId={repair._id} parts={parts} />
+				<RepairParts
+					repairId={repair._id}
+					parts={parts}
+					isSold={Boolean(sale?.saleDate)}
+				/>
 				<RepairNote repairId={repair._id} savedNote={repair.note} />
 
 				<section aria-label="Repair photos">

@@ -21,8 +21,14 @@ export function InventoryRow({ item }: { item: InventoryItem }) {
 				<p className="font-medium">{item.title}</p>
 				<p className="text-sm text-muted-foreground">
 					{details.join(" · ")}
-					{/* Step 12 adds sale pages to link to. */}
-					{item.saleId && " · Listed"}
+					{item.saleId && (
+						<>
+							{" · "}
+							<TextLink href={`/sales/${item.saleId}`}>
+								Listed
+							</TextLink>
+						</>
+					)}
 					{item.repairId && (
 						<>
 							{" · "}

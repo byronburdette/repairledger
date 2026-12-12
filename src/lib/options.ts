@@ -44,3 +44,9 @@ export const lineTypeLabels: Record<LineType, string> = {
 	tool: "Tool",
 	scrap: "Scrap part",
 };
+
+export const repairStatusLabels = {
+	pending: "Pending",
+	listed: "Listed",
+	sold: "Sold",
+} as const;

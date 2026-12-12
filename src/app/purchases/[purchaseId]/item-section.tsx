@@ -12,6 +12,7 @@ type Item = {
 	isAvailable: boolean;
 	disposeDate?: string;
 	repairId?: string; // the repair it's in
+	sale?: { _id: string; saleDate?: string }; // the sale it's in, if sold as is
 	label?: string;
 	isScrap?: boolean;
 	note?: string;
@@ -76,6 +77,15 @@ function ItemState({ item }: { item: Item }) {
 	if (item.repairId) {
 		return (
 			<TextLink href={`/repairs/${item.repairId}`}>In a repair</TextLink>
+		);
+	}
+	if (item.sale) {
+		return (
+			<TextLink href={`/sales/${item.sale._id}`}>
+				{item.sale.saleDate
+					? `Sold ${formatDate(item.sale.saleDate)}`
+					: "Listed"}
+			</TextLink>
 		);
 	}
 	return item.isAvailable ? "Available" : "Not available";

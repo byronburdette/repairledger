@@ -17,7 +17,10 @@ export function NewSale() {
 			saveLabel="Save sale"
 			cancelHref="/sales"
 			onSave={async (sale) => {
-				await createSale(sale);
+				await createSale({
+					...sale,
+					lines: sale.lines.map(({ line }) => line),
+				});
 				toast.success(sale.saleDate ? "Saved sale" : "Saved listing");
 				router.push("/sales");
 			}}

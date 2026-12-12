@@ -288,6 +288,142 @@ test("sale.list shows listed sales first, then the newest sold", async () => {
 	expect(list.map((sale) => sale._id)).toEqual([listed, recent, old]);
 });
 
+describe("sale.get, update, markSold and remove", () => {
+	test("get returns the lines in order with their costs", async () => {
+		const { t, lines, create } = await setup();
+		const saleId = await create({ lines: [lines.repair, lines.scrap] });
+		const loaded = (await t.query(api.sale.get, { saleId }))!;
+		expect(loaded.lines.map((line) => [line.title, line.cost])).toEqual([
+			["Pixel 8", 3500],
+			["Broken Pixel", 3000],
+		]);
+		expect(loaded.lines[0].latestPurchaseDate).toBe("2026-12-01");
+		expect(await t.query(api.sale.get, { saleId: "nope" })).toBeNull();
+		const list = await t.query(api.sale.list);
+		expect(list[0].lines.map((line) => line.title)).toEqual([
+			"Pixel 8",
+			"Broken Pixel",
+		]);
+	});
+
+	test("list a repair, mark it sold, then delete the sale", async () => {
+		const { t, lines, create, rows, titles } = await setup();
+		const saleId = await create({ lines: [lines.repair, lines.screen] });
+		await expect(
+			t.mutation(api.sale.markSold, { saleId, saleDate: "2026-11-30" }),
+		).rejects.toThrow(/before "Pixel 8" was bought/);
+		await t.mutation(api.sale.markSold, { saleId, saleDate: "2026-12-05" });
+		expect((await rows()).sales[0].saleDate).toBe("2026-12-05");
+
+		await t.mutation(api.sale.remove, { saleId });
+		const after = await rows();
+		expect(after.sales).toEqual([]);
+		expect(after.lines).toEqual([]);
+		expect(await titles(api.inventory.listInRepair)).toContain("Pixel 8");
+		expect(await titles(api.inventory.listAvailable)).toContain("Screen");
+	});
+
+	test("repairs and purchases show the sale they're in", async () => {
+		const { t, purchaseId, screen2, repairId, lines, create } =
+			await setup();
+		const saleId = await create({ lines: [lines.repair, lines.heatGun] });
+		const status = async () => (await t.query(api.repair.list))[0].status;
+		expect(await status()).toBe("listed");
+		await t.mutation(api.sale.markSold, { saleId, saleDate: "2026-12-05" });
+		expect(await status()).toBe("sold");
+		expect(
+			(await t.query(api.repair.get, { repairId }))!.sale,
+		).toMatchObject({ _id: saleId, saleDate: "2026-12-05" });
+
+		const loaded = (await t.query(api.purchase.get, { purchaseId }))!;
+		expect(loaded.tools[0].sale).toEqual({
+			_id: saleId,
+			saleDate: "2026-12-05",
+		});
+		expect(loaded.devices[0].sale).toBeUndefined(); // sold via the repair
+
+		// A sold repair still takes parts, but not ones bought after it sold.
+		await t.mutation(api.repair.addPart, {
+			repairId,
+			partId: screen2._id,
+		});
+		const later = await t.mutation(api.purchase.create, {
+			title: "Late screen",
+			market: "ebay",
+			cost: 100,
+			isConsumable: false,
+			purchaseDate: "2026-12-06",
+			groups: [
+				{ itemType: "part", title: "Screen", quantity: 1, cost: 100 },
+			],
+		});
+		const latePart = (await t.query(api.purchase.get, {
+			purchaseId: later,
+		}))!.parts[0];
+		await expect(
+			t.mutation(api.repair.addPart, { repairId, partId: latePart._id }),
+		).rejects.toThrow(/bought after this repair sold/);
+	});
+
+	test("update keeps, changes, removes and adds lines", async () => {
+		const { t, lines, create, rows, titles } = await setup();
+		const saleId = await create({ lines: [lines.screen, lines.scrap] });
+		const [screenLine, scrapLine] = (await t.query(api.sale.get, {
+			saleId,
+		}))!.lines;
+		const update = {
+			saleId,
+			market: "local" as const,
+			customer: "Ann",
+			fees: 100,
+			shippingCost: 0,
+			saleDate: "2026-12-03",
+		};
+		await t.mutation(api.sale.update, {
+			...update,
+			kept: [
+				{ saleItemId: scrapLine.saleItemId, price: 1700, note: "Lens" },
+			],
+			removedIds: [screenLine.saleItemId],
+			lines: [lines.heatGun],
+		});
+		const after = await rows();
+		expect(after.sales[0]).toMatchObject({ market: "local", fees: 100 });
+		expect(after.lines.map((line) => [line.price, line.note])).toEqual([
+			[1700, "Lens"],
+			[900, undefined],
+		]);
+		expect(await titles(api.inventory.listAvailable)).toContain("Screen");
+		expect(await titles(api.inventory.listAvailable)).not.toContain(
+			"Heat gun",
+		);
+
+		// A line that isn't kept or removed was added somewhere else.
+		await expect(
+			t.mutation(api.sale.update, {
+				...update,
+				kept: [],
+				removedIds: [],
+				lines: [lines.screen],
+			}),
+		).rejects.toThrow(/changed somewhere else/);
+		// Dates are checked against kept lines too.
+		await expect(
+			t.mutation(api.sale.update, {
+				...update,
+				saleDate: "2026-11-01",
+				kept: (await rows()).lines.map((line) => ({
+					saleItemId: line._id,
+					price: line.price,
+					note: line.note,
+				})),
+				removedIds: [],
+				lines: [],
+			}),
+		).rejects.toThrow(/can't be before/);
+	});
+});
+
 test("costShares splits fees and shipping by price", () => {
 	expect(costShares({ fees: 300, shippingCost: 100 }, [2000, 1000])).toEqual([
 		200 + 67,

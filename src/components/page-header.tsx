@@ -10,11 +10,11 @@ type PageHeaderProps = {
 // React pattern: "props" are a component's inputs, like function arguments.
 export function PageHeader({ title, actions }: PageHeaderProps) {
 	return (
-		<header className="mb-6 flex min-h-9 items-center justify-between gap-2 sm:gap-4">
-			<h1 className="min-w-0 text-xl font-semibold tracking-tight wrap-anywhere min-[360px]:text-2xl">
+		<header className="mb-6 flex min-h-9 flex-wrap items-center justify-between gap-2 sm:gap-4">
+			<h1 className="min-w-0 flex-1 basis-28 text-xl font-semibold tracking-tight wrap-anywhere min-[360px]:text-2xl">
 				{title}
 			</h1>
-			<div className="flex shrink-0 items-center gap-1 sm:gap-2">
+			<div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-2">
 				{actions}
 				{/* On larger screens the switch is in the sidebar. */}
 				<div className="md:hidden">

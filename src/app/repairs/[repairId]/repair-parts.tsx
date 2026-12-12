@@ -8,6 +8,17 @@ import { formatCents } from "@convex/lib/money";
 import { EmptyState } from "@/components/empty-state";
 import { describeInventoryItem, ItemPicker } from "@/components/item-picker";
 import { TextLink } from "@/components/text-link";
+import {
+	AlertDialog,
+	AlertDialogAction,
+	AlertDialogCancel,
+	AlertDialogContent,
+	AlertDialogDescription,
+	AlertDialogFooter,
+	AlertDialogHeader,
+	AlertDialogTitle,
+	AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import {
 	Dialog,
@@ -23,12 +34,16 @@ import type { LoadedRepair } from "./repair-detail";
 type RepairPartsProps = {
 	repairId: Id<"repair">;
 	parts: LoadedRepair["parts"];
+	// Removing a part from a sold repair asks first.
+	isSold: boolean;
 };
 
-export function RepairParts({ repairId, parts }: RepairPartsProps) {
+type Part = LoadedRepair["parts"][number];
+
+export function RepairParts({ repairId, parts, isSold }: RepairPartsProps) {
 	const removePart = useMutation(api.repair.removePart);
 
-	async function remove(part: LoadedRepair["parts"][number]) {
+	async function remove(part: Part) {
 		try {
 			await removePart({ repairPartId: part.repairPartId });
 			toast.success(`"${part.title}" is available again`);
@@ -86,19 +101,74 @@ export function RepairParts({ repairId, parts }: RepairPartsProps) {
 							<p className="shrink-0 tabular-nums">
 								{formatCents(part.cost)}
 							</p>
-							<Button
-								variant="ghost"
-								size="icon-lg"
-								aria-label={`Remove ${part.title}`}
-								onClick={() => remove(part)}
-							>
-								<X />
-							</Button>
+							{isSold ? (
+								<ConfirmRemove
+									part={part}
+									onConfirm={() => remove(part)}
+								/>
+							) : (
+								<RemoveButton
+									partTitle={part.title}
+									onClick={() => remove(part)}
+								/>
+							)}
 						</li>
 					))}
 				</ul>
 			)}
 		</section>
+	);
+}
+
+function RemoveButton({
+	partTitle,
+	...props
+}: { partTitle: string } & React.ComponentProps<typeof Button>) {
+	return (
+		<Button
+			variant="ghost"
+			size="icon-lg"
+			aria-label={`Remove ${partTitle}`}
+			{...props}
+		>
+			<X />
+		</Button>
+	);
+}
+
+function ConfirmRemove({
+	part,
+	onConfirm,
+}: {
+	part: Part;
+	onConfirm: () => void;
+}) {
+	return (
+		<AlertDialog>
+			{/* asChild: the trigger uses RemoveButton's <button> instead of
+			    adding its own around it. */}
+			<AlertDialogTrigger asChild>
+				<RemoveButton partTitle={part.title} />
+			</AlertDialogTrigger>
+			<AlertDialogContent>
+				<AlertDialogHeader>
+					<AlertDialogTitle>
+						Remove &ldquo;{part.title}&rdquo;?
+					</AlertDialogTitle>
+					<AlertDialogDescription>
+						This repair has been sold. The part goes back to your
+						available inventory, and the sale&apos;s profit goes up
+						by {formatCents(part.cost)}.
+					</AlertDialogDescription>
+				</AlertDialogHeader>
+				<AlertDialogFooter>
+					<AlertDialogCancel>Cancel</AlertDialogCancel>
+					<AlertDialogAction onClick={onConfirm}>
+						Remove part
+					</AlertDialogAction>
+				</AlertDialogFooter>
+			</AlertDialogContent>
+		</AlertDialog>
 	);
 }
 

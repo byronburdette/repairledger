@@ -5,6 +5,7 @@ import { assertRepairUnused } from "./lib/dependents";
 import { getItem, patchItem } from "./lib/item";
 import { countPhotos } from "./lib/photos";
 import { repairCost } from "./lib/repair";
+import { repairLines } from "./lib/sale";
 import { optionalText } from "./lib/validate";
 
 // Every repair with its device, number of parts and cost, newest first.
@@ -15,6 +16,13 @@ export const list = query({
 		const repairParts = await ctx.db.query("repairPart").collect();
 		const devices = await ctx.db.query("device").collect();
 		const parts = await ctx.db.query("part").collect();
+		const sales = await ctx.db.query("sale").collect();
+		const repairSaleIds = new Map<Id<"repair">, Id<"sale">>();
+		for (const line of await ctx.db.query("saleItem").collect()) {
+			if ("repairId" in line)
+				repairSaleIds.set(line.repairId, line.saleId);
+		}
+		const saleById = new Map(sales.map((row) => [row._id, row]));
 
 		// Maps make each lookup quick, like a hash join in SQL.
 		const deviceById = new Map(devices.map((row) => [row._id, row]));
@@ -29,12 +37,16 @@ export const list = query({
 		return repairs.map((repair) => {
 			const device = found(deviceById.get(repair.deviceId));
 			const usedParts = partsByRepair.get(repair._id) ?? [];
+			const saleId = repairSaleIds.get(repair._id);
+			const sale = saleId && saleById.get(saleId);
 			return {
 				_id: repair._id,
 				title: device.title,
 				deviceType: device.type,
 				partCount: usedParts.length,
 				cost: repairCost(device, usedParts),
+				status: repairStatus(sale),
+				saleId: sale ? sale._id : undefined,
 			};
 		});
 	},
@@ -70,6 +82,7 @@ export const get = query({
 				await ctx.db.get("purchase", device.purchaseId),
 			),
 			devicePhotoCount: await countPhotos(ctx, device._id),
+			sale: await findSale(ctx, repair._id),
 			parts,
 			cost: repairCost(device, parts),
 		};
@@ -122,6 +135,18 @@ export const addPart = mutation({
 		const part = await getItem(ctx, ref);
 		if (!part.isAvailable) {
 			throw new ConvexError(`"${part.title}" isn't available.`);
+		}
+		// A sold repair can still get parts, but not ones bought after it sold.
+		const sale = await findSale(ctx, repairId);
+		if (sale?.saleDate) {
+			const purchase = found(
+				await ctx.db.get("purchase", part.purchaseId),
+			);
+			if (purchase.purchaseDate > sale.saleDate) {
+				throw new ConvexError(
+					`"${part.title}" was bought after this repair sold (${sale.saleDate}).`,
+				);
+			}
 		}
 		await patchItem(ctx, ref, { isAvailable: false });
 		await ctx.db.insert("repairPart", { repairId, partId });
@@ -187,4 +212,16 @@ async function assertRepairExists(ctx: QueryCtx, repairId: Id<"repair">) {
 function found<Row>(row: Row | null | undefined): Row {
 	if (!row) throw new Error("A linked row is missing");
 	return row;
+}
+
+// Pending until a sale lists it; then listed, or sold once the sale has a date.
+function repairStatus(sale: Doc<"sale"> | undefined | null) {
+	if (!sale) return "pending" as const;
+	return sale.saleDate ? ("sold" as const) : ("listed" as const);
+}
+
+/** The sale a repair is in, if any. A repair is in at most one sale. */
+async function findSale(ctx: QueryCtx, repairId: Id<"repair">) {
+	const [line] = await repairLines(ctx, repairId);
+	return line ? found(await ctx.db.get("sale", line.saleId)) : null;
 }

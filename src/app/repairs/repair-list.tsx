@@ -6,7 +6,7 @@ import Link from "next/link";
 import { api } from "@convex/_generated/api";
 import { formatCents } from "@convex/lib/money";
 import { EmptyState } from "@/components/empty-state";
-import { deviceTypeLabels } from "@/lib/options";
+import { deviceTypeLabels, repairStatusLabels } from "@/lib/options";
 
 export function RepairList() {
 	const repairs = useQuery(api.repair.list);
@@ -33,9 +33,8 @@ export function RepairList() {
 								{repair.partCount}{" "}
 								{repair.partCount === 1 ? "part" : "parts"}
 							</p>
-							{/* Step 13 works out the real status. */}
 							<p className="text-sm text-muted-foreground">
-								Pending
+								{repairStatusLabels[repair.status]}
 							</p>
 						</div>
 						<p className="shrink-0 font-medium tabular-nums">
