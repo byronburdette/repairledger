@@ -7,7 +7,9 @@
 param(
 	[string]$ProjectDir = (Split-Path $PSScriptRoot -Parent),
 	[int]$Port = 3000,
-	[string]$Command = "npm run dev",
+	# The same two programs as `npm run dev`, started separately. Through
+	# `convex dev --start`, Next.js gets a console window of its own.
+	[string[]]$Commands = @("npx convex dev", "npx next dev"),
 	# Installed Edge and Chrome apps title their window "<app name> - <page>",
 	# or just "<app name>" when the page's title is the app name (the dashboard).
 	[string]$WindowPattern = "^Repair Ledger( - |$)",
@@ -63,24 +65,28 @@ public static class AppWindows {
 }
 "@
 
-# The server's output goes to a log, for when something goes wrong.
+# Each program's output goes to its own log, for when something goes wrong.
 $logDir = Join-Path $ProjectDir ".logs"
 New-Item -ItemType Directory -Force $logDir | Out-Null
-$log = Join-Path $logDir "app-server.log"
 # What this script decides, kept apart from the server's own output.
 $watchLog = Join-Path $logDir "app-window.log"
 function Write-Watch([string]$message) {
 	Add-Content -Path $watchLog -Value "$(Get-Date -Format "yyyy-MM-dd HH:mm:ss") $message"
 }
-$server = Start-Process cmd.exe -ArgumentList "/c $Command > `"$log`" 2>&1" `
-	-WorkingDirectory $ProjectDir -WindowStyle Hidden -PassThru
+$servers = foreach ($command in $Commands) {
+	# "npx convex dev" logs to convex.log, "npx next dev" to next.log.
+	$log = Join-Path $logDir "$(($command -split " ")[1]).log"
+	Start-Process cmd.exe -ArgumentList "/c $command > `"$log`" 2>&1" `
+		-WorkingDirectory $ProjectDir -WindowStyle Hidden -PassThru
+}
+function Test-Running { -not ($servers | Where-Object HasExited) }
 
-Write-Watch "started the server (process $($server.Id))"
+Write-Watch "started the server (processes $($servers.Id -join ", "))"
 
 # Wait for the app's window to close. A short grace period covers reloads
 # and closing one window while opening another.
 $closedSince = $null
-while (-not $server.HasExited) {
+while (Test-Running) {
 	Start-Sleep -Seconds 2
 	if ([AppWindows]::AnyOpen($WindowPattern)) {
 		$closedSince = $null
@@ -95,9 +101,11 @@ while (-not $server.HasExited) {
 
 # Stop the server and everything it started (Next.js and Convex's local
 # backend). Convex keeps its data in SQLite, which is safe to stop at any time.
-if (-not $server.HasExited) {
+if (Test-Running) {
 	Write-Watch "app window closed; stopping the server"
-	taskkill.exe /PID $server.Id /T /F | Out-Null
 } else {
-	Write-Watch "the server stopped by itself"
+	Write-Watch "part of the server stopped by itself; stopping the rest"
+}
+foreach ($server in $servers) {
+	if (-not $server.HasExited) { taskkill.exe /PID $server.Id /T /F | Out-Null }
 }
