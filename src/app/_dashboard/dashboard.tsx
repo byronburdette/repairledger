@@ -8,6 +8,7 @@ import { EmptyState } from "@/components/empty-state";
 import { Card, CardContent } from "@/components/ui/card";
 import { today } from "@/lib/dates";
 import { cn } from "@/lib/utils";
+import { ProfitOverTime } from "./profit-over-time";
 import { RepairProfits } from "./repair-profits";
 import { RevenueByType } from "./revenue-by-type";
 import { ScrapResults } from "./scrap-results";
@@ -37,7 +38,7 @@ export function Dashboard() {
 						<p className="text-sm text-muted-foreground">Profit</p>
 						<p
 							className={cn(
-								"text-4xl font-semibold tracking-tight tabular-nums sm:text-5xl",
+								"text-4xl font-semibold tracking-tight sm:text-5xl",
 								figures.profit < 0 && "text-destructive",
 							)}
 						>
@@ -83,6 +84,7 @@ export function Dashboard() {
 				</dl>
 			</section>
 
+			<ProfitOverTime asOf={asOf} />
 			<RevenueByType revenue={figures.revenueByType} />
 			<RepairProfits repairs={figures.repairs} />
 			<ScrapResults devices={figures.scrapDevices} />
@@ -90,7 +92,8 @@ export function Dashboard() {
 	);
 }
 
-// One labelled figure. Money is shown in full, with cents.
+// One labelled figure. Money is shown in full, with cents. Large numbers
+// use proportional digits; tabular-nums is for columns that line up.
 function Tile({
 	label,
 	cents,
@@ -105,7 +108,7 @@ function Tile({
 			<dt className="text-sm text-muted-foreground">{label}</dt>
 			<dd
 				className={cn(
-					"mt-1 text-lg font-semibold wrap-anywhere tabular-nums sm:text-xl",
+					"mt-1 text-lg font-semibold wrap-anywhere sm:text-xl",
 					cents < 0 && "text-destructive",
 				)}
 			>

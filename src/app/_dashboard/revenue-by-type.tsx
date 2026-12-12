@@ -10,52 +10,62 @@ const labels: Record<keyof Figures["revenueByType"], string> = {
 	scrap: "Scrap parts",
 };
 
-// A table for now; step 15 adds a chart of the same numbers.
+// A bar per line type, largest first, with its name and amount above it.
+// Plain HTML instead of a chart library: five rows don't need axes, and every
+// value stays readable without hovering.
 export function RevenueByType({
 	revenue,
 }: {
 	revenue: Figures["revenueByType"];
 }) {
-	const total = Object.values(revenue).reduce((sum, cents) => sum + cents, 0);
+	const rows = Object.entries(labels)
+		.map(([type, label]) => ({
+			type,
+			label,
+			cents: revenue[type as keyof typeof labels],
+		}))
+		.sort((a, b) => b.cents - a.cents);
+	const total = rows.reduce((sum, row) => sum + row.cents, 0);
+	const largest = rows[0].cents;
+
 	return (
-		<Section title="Revenue by type">
-			<table className="w-full overflow-hidden rounded-xl border bg-card text-sm">
-				<tbody className="divide-y">
-					{Object.entries(labels).map(([type, label]) => {
-						const cents = revenue[type as keyof typeof labels];
-						return (
-							<tr key={type}>
-								<th
-									scope="row"
-									className="px-4 py-2.5 text-left font-normal"
-								>
-									{label}
-								</th>
-								<td className="px-4 py-2.5 text-right text-muted-foreground tabular-nums">
-									{total
-										? Math.round((cents / total) * 100)
-										: 0}
-									%
-								</td>
-								<td className="w-1/3 px-4 py-2.5 text-right tabular-nums">
-									{formatCents(cents)}
-								</td>
-							</tr>
-						);
-					})}
-				</tbody>
-				<tfoot className="border-t font-semibold">
-					<tr>
-						<th scope="row" className="px-4 py-2.5 text-left">
-							Total
-						</th>
-						<td />
-						<td className="px-4 py-2.5 text-right tabular-nums">
-							{formatCents(total)}
-						</td>
-					</tr>
-				</tfoot>
-			</table>
+		<Section
+			title="Revenue by type"
+			summary={`${formatCents(total)} from completed sales`}
+		>
+			<ul className="flex flex-col gap-4 rounded-xl border bg-card p-4">
+				{rows.map((row) => {
+					const share = total
+						? Math.round((row.cents / total) * 100)
+						: 0;
+					return (
+						<li key={row.type} className="text-sm">
+							<div className="flex items-baseline justify-between gap-3">
+								<span>{row.label}</span>
+								<span className="tabular-nums">
+									{formatCents(row.cents)}
+									<span className="ml-1.5 inline-block w-9 text-right text-muted-foreground">
+										{share}%
+									</span>
+								</span>
+							</div>
+							{/* The bar sits under its name, so it gets the full
+							    width on a phone too. Its length is relative to the
+							    largest amount. */}
+							<div aria-hidden className="mt-1.5 h-2.5">
+								{row.cents > 0 && (
+									<div
+										className="h-full rounded-r-sm bg-chart-1"
+										style={{
+											width: `${(row.cents / largest) * 100}%`,
+										}}
+									/>
+								)}
+							</div>
+						</li>
+					);
+				})}
+			</ul>
 		</Section>
 	);
 }

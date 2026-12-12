@@ -1,6 +1,6 @@
 # Repair Ledger: Build Plan
 
-Status: **approved 2026-12-09**. Next: step 15.
+Status: **approved 2026-12-09**. Next: step 16.
 
 [SPEC.md](SPEC.md) says what to build. This file tracks the order and progress. Each step ends with something to test, a tick here, a line under "Session notes" if a later session needs to know something, and a commit.
 
@@ -58,7 +58,7 @@ No library is needed for the PWA manifest (built into Next.js), CSV export or da
 
 - [x] **14. Dashboard figures.** Every total in the spec, plus profit per repair and scrap device results.
 	- Test: compare against a small worked example with known answers.
-- [ ] **15. Dashboard charts.** Revenue by line type, and profit over time.
+- [x] **15. Dashboard charts.** Revenue by line type, and profit over time.
 	- Test: the charts match the figures from step 14.
 - [ ] **16. Yearly export.** CSVs of purchases, sales and year-end inventory for a chosen year.
 	- Test: open them in a spreadsheet, and confirm an item bought in one year and sold in the next is in the first year's inventory.
@@ -159,3 +159,9 @@ No library is needed for the PWA manifest (built into Next.js), CSV export or da
 	- `lineLink` moved to `convex/lib/sale.ts`.
 	- Inventory value uses the current repairPart rows: a part taken out of a repair after it sold counts as in stock again.
 	- Reading whole tables runs into Convex's per-query limits (32,000 rows) after many years of records. That's far off for one shop.
+- Step 15:
+	- Recharts 3.8 came in with `npx shadcn add chart` (`src/components/ui/chart.tsx`). `--chart-1` in `globals.css` is the dataviz palette's blue (`#257de0` light, `#338ced` dark), checked with the skill's validator against the card colors.
+	- `dashboard.history({ asOf })` runs `computeFigures` at the end of each month from the first purchase (`profitHistory`, `monthEnds` in `convex/lib/figures.ts`). The last point is `asOf`, so the chart ends on the dashboard's profit. A test checks this.
+	- The profit chart works out its own round y-axis ticks (`niceTicks` in `src/lib/chart-ticks.ts`), because Recharts picked steps like $55 from cent values. "Show as a table" gives the same numbers.
+	- Revenue by type is a plain HTML bar list, not Recharts: five rows, each with its name, amount and share above a bar.
+	- Large standalone numbers (profit, tiles) use proportional digits; `tabular-nums` is for columns and axes.

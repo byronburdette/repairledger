@@ -206,6 +206,50 @@ export function computeFigures(tables: Tables, asOf: string) {
 
 export type Figures = ReturnType<typeof computeFigures>;
 
+/**
+ * Profit at the end of each month, from the month of the first purchase up
+ * to `asOf`. The last point is `asOf` itself, so it matches the dashboard.
+ */
+export function profitHistory(tables: Tables, asOf: string) {
+	const dates = tables.purchases
+		.map((row) => row.purchaseDate)
+		.filter((date) => date <= asOf)
+		.sort();
+	if (dates.length === 0) return [];
+	return monthEnds(dates[0], asOf).map((date) => {
+		const figures = computeFigures(tables, date);
+		return {
+			month: date.slice(0, 7), // YYYY-MM
+			asOf: date,
+			profit: figures.profit,
+			cashPosition: figures.cashPosition,
+			inventoryValue: figures.inventoryValue,
+		};
+	});
+}
+
+/** The last day of each month from `start`'s month to `end`, ending on `end`. */
+export function monthEnds(start: string, end: string): string[] {
+	const dates: string[] = [];
+	let year = Number(start.slice(0, 4));
+	let month = Number(start.slice(5, 7)); // 1 to 12
+	for (;;) {
+		// Day 0 of the next month is the last day of this one.
+		const last = new Date(Date.UTC(year, month, 0)).getUTCDate();
+		const date = `${year}-${String(month).padStart(2, "0")}-${String(last).padStart(2, "0")}`;
+		if (date >= end) {
+			dates.push(end);
+			return dates;
+		}
+		dates.push(date);
+		month += 1;
+		if (month > 12) {
+			month = 1;
+			year += 1;
+		}
+	}
+}
+
 function sum(values: number[]) {
 	return values.reduce((total, value) => total + value, 0);
 }

@@ -1,6 +1,7 @@
 import { convexTest } from "convex-test";
 import { expect, test } from "vitest";
 import { api } from "./_generated/api";
+import { monthEnds } from "./lib/figures";
 import schema from "./schema";
 
 // A small worked example. Every expected number below was worked out by hand.
@@ -109,7 +110,7 @@ async function setup() {
 		disposeDate: "2026-12-20",
 	});
 	const figures = (asOf: string) => t.query(api.dashboard.figures, { asOf });
-	return { figures, repairId, scrapId: scrap._id };
+	return { t, figures, repairId, scrapId: scrap._id };
 }
 
 test("the worked example at the end of the year", async () => {
@@ -180,4 +181,30 @@ test("figures leave out what happened after the date", async () => {
 		inventoryValue: 9000,
 		scrapDevices: [],
 	});
+});
+
+test("profit history ends on the dashboard's profit", async () => {
+	const { t, figures } = await setup();
+	const history = await t.query(api.dashboard.history, {
+		asOf: "2027-01-15",
+	});
+	expect(history.map((point) => [point.asOf, point.profit])).toEqual([
+		["2026-12-31", 3170], // as in the worked example
+		["2027-01-15", 3170],
+	]);
+	expect(history.at(-1)!.profit).toBe((await figures("2027-01-15")).profit);
+});
+
+test("monthEnds covers each month, ending on the date given", () => {
+	expect(monthEnds("2026-11-20", "2027-02-10")).toEqual([
+		"2026-11-30",
+		"2026-12-31",
+		"2027-01-31",
+		"2027-02-10",
+	]);
+	expect(monthEnds("2028-02-01", "2028-03-31")).toEqual([
+		"2028-02-29", // leap year
+		"2028-03-31",
+	]);
+	expect(monthEnds("2026-12-05", "2026-12-05")).toEqual(["2026-12-05"]);
 });
