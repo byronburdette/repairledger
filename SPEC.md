@@ -175,6 +175,8 @@ image {
 - Cash position = sold line prices − fees − shipping − all purchases
 - Profit = cash position + inventory value
 - Sales and profit figures count only completed sales (those with a saleDate).
+- The dashboard shows figures as of today: purchases, sales and disposals dated later aren't counted yet.
+- Scrap device results list every scrap device: what its scrap lines (and its whole-device sale, if any) brought in, less their share of fees and shipping and the device's cost. A device is finished once sold whole or disposed of.
 
 ## Key views
 

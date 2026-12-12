@@ -1,6 +1,6 @@
 # Repair Ledger: Build Plan
 
-Status: **approved 2026-12-09**. Next: step 14.
+Status: **approved 2026-12-09**. Next: step 15.
 
 [SPEC.md](SPEC.md) says what to build. This file tracks the order and progress. Each step ends with something to test, a tick here, a line under "Session notes" if a later session needs to know something, and a commit.
 
@@ -56,7 +56,7 @@ No library is needed for the PWA manifest (built into Next.js), CSV export or da
 
 ### Reporting and finish
 
-- [ ] **14. Dashboard figures.** Every total in the spec, plus profit per repair and scrap device results.
+- [x] **14. Dashboard figures.** Every total in the spec, plus profit per repair and scrap device results.
 	- Test: compare against a small worked example with known answers.
 - [ ] **15. Dashboard charts.** Revenue by line type, and profit over time.
 	- Test: the charts match the figures from step 14.
@@ -152,3 +152,10 @@ No library is needed for the PWA manifest (built into Next.js), CSV export or da
 	- `lineShares` (`convex/lib/sale.ts`) gives each line's share of fees and shipping by line ID. It needs all of the sale's lines in the order they were added: `linesOfSale` reads them by index, and a whole-table read without an index comes in the same order. The dashboard should use it too.
 	- `repairProfit` is in `convex/lib/repair.ts`. A listed repair shows its expected profit at the listed price. Only sold repairs should count in dashboard totals (SPEC: sales figures count only sales with a saleDate).
 	- The repairs list filters by status in the browser.
+- Step 14:
+	- `computeFigures(tables, asOf)` in `convex/lib/figures.ts` works out every dashboard figure from whole tables. It's a plain function, so step 16 can reuse it for year-end inventory value (pass `YYYY-12-31`). `loadTables` reads the tables.
+	- `dashboard.figures({ asOf })` takes the date from the browser, because "today" depends on the user's time zone. Purchases, sales and disposals dated after `asOf` are left out.
+	- The worked example in `convex/dashboard.test.ts` has every answer worked out by hand in comments. Step 15's charts should match it.
+	- `lineLink` moved to `convex/lib/sale.ts`.
+	- Inventory value uses the current repairPart rows: a part taken out of a repair after it sold counts as in stock again.
+	- Reading whole tables runs into Convex's per-query limits (32,000 rows) after many years of records. That's far off for one shop.

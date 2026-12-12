@@ -103,3 +103,20 @@ export function linesOfSale(ctx: QueryCtx, saleId: Id<"sale">) {
 		.withIndex("by_saleId", (q) => q.eq("saleId", saleId))
 		.collect();
 }
+
+/** Which kind of line this is, and the ID it links to. */
+export function lineLink(line: Doc<"saleItem">) {
+	if ("repairId" in line) {
+		return { lineType: "repair" as const, itemId: line.repairId };
+	}
+	if ("deviceId" in line) {
+		return { lineType: "device" as const, itemId: line.deviceId };
+	}
+	if ("partId" in line) {
+		return { lineType: "part" as const, itemId: line.partId };
+	}
+	if ("toolId" in line) {
+		return { lineType: "tool" as const, itemId: line.toolId };
+	}
+	return { lineType: "scrap" as const, itemId: line.scrapDeviceId };
+}

@@ -9,7 +9,7 @@ import {
 import { getItem, patchItem, type ItemRef } from "./lib/item";
 import { assertCents } from "./lib/money";
 import { repairCost } from "./lib/repair";
-import { linesOfSale, repairLines } from "./lib/sale";
+import { lineLink, linesOfSale, repairLines } from "./lib/sale";
 import { isDate, optionalText, requireText } from "./lib/validate";
 import { market } from "./schema";
 
@@ -361,23 +361,6 @@ function linesChanged() {
 	return new ConvexError(
 		"This sale's items were changed somewhere else. Reload the page and try again.",
 	);
-}
-
-/** Which kind of line this is, and the ID it links to. */
-export function lineLink(line: Doc<"saleItem">) {
-	if ("repairId" in line) {
-		return { lineType: "repair" as const, itemId: line.repairId };
-	}
-	if ("deviceId" in line) {
-		return { lineType: "device" as const, itemId: line.deviceId };
-	}
-	if ("partId" in line) {
-		return { lineType: "part" as const, itemId: line.partId };
-	}
-	if ("toolId" in line) {
-		return { lineType: "tool" as const, itemId: line.toolId };
-	}
-	return { lineType: "scrap" as const, itemId: line.scrapDeviceId };
 }
 
 // What a saved line sells, for showing it and checking its dates.

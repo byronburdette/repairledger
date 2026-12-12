@@ -8,9 +8,11 @@
  * @module
  */
 
+import type * as dashboard from "../dashboard.js";
 import type * as image from "../image.js";
 import type * as inventory from "../inventory.js";
 import type * as lib_dependents from "../lib/dependents.js";
+import type * as lib_figures from "../lib/figures.js";
 import type * as lib_image from "../lib/image.js";
 import type * as lib_item from "../lib/item.js";
 import type * as lib_money from "../lib/money.js";
@@ -29,9 +31,11 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
+  dashboard: typeof dashboard;
   image: typeof image;
   inventory: typeof inventory;
   "lib/dependents": typeof lib_dependents;
+  "lib/figures": typeof lib_figures;
   "lib/image": typeof lib_image;
   "lib/item": typeof lib_item;
   "lib/money": typeof lib_money;
