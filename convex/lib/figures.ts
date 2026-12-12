@@ -41,6 +41,15 @@ export type LineType = "repair" | "device" | "part" | "tool" | "scrap";
  * dated later are left out, so the result is what the books said that day.
  */
 export function computeFigures(tables: Tables, asOf: string) {
+	// The details are for the export; the dashboard only needs the figures.
+	// eslint-disable-next-line @typescript-eslint/no-unused-vars
+	const { stock, soldLines, shares, ...figures } = analyze(tables, asOf);
+	return figures;
+}
+
+/** computeFigures, plus the rows behind it: what's in stock, and the sold
+ * lines with their shares of fees and shipping. */
+export function analyze(tables: Tables, asOf: string) {
 	const purchaseById = new Map(tables.purchases.map((row) => [row._id, row]));
 	const bought = (item: { purchaseId: Id<"purchase"> }) =>
 		purchaseById.get(item.purchaseId)!.purchaseDate <= asOf;
@@ -124,9 +133,13 @@ export function computeFigures(tables: Tables, asOf: string) {
 		bought(item) &&
 		!soldItemIds.has(item._id) &&
 		!(item.disposeDate && item.disposeDate <= asOf);
+	const stock = {
+		devices: tables.devices.filter(inStock),
+		parts: tables.parts.filter(inStock),
+	};
 	const inventoryValue =
-		sum(tables.devices.filter(inStock).map((row) => row.cost)) +
-		sum(tables.parts.filter(inStock).map((row) => row.cost));
+		sum(stock.devices.map((row) => row.cost)) +
+		sum(stock.parts.map((row) => row.cost));
 
 	const overhead =
 		sum(tables.tools.filter(bought).map((row) => row.cost)) +
@@ -201,6 +214,9 @@ export function computeFigures(tables: Tables, asOf: string) {
 		revenueByType,
 		repairs,
 		scrapDevices,
+		stock,
+		soldLines,
+		shares,
 	};
 }
 

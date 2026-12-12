@@ -186,6 +186,7 @@ image {
 - **Sales:** list with line items, listed vs. sold
 - **Dashboard:** total invested, total sales, cash position, profit, profit per repair, scrap device results, inventory value, overhead, and revenue broken down by line type (repairs, devices, parts, tools, scrap parts)
 - **Yearly export:** CSV of purchases, sales and year-end inventory value for my tax accountant
+	- For a chosen calendar year: purchases dated in the year; one row per line of sales completed in the year, with its share of fees and shipping; and the devices and parts in stock on Dec 31. Each file ends with a Total row. The page also shows inventory value on Jan 1 and Dec 31.
 
 ## How to work
 

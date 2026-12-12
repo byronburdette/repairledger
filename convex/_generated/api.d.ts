@@ -22,6 +22,7 @@ import type * as lib_sale from "../lib/sale.js";
 import type * as lib_validate from "../lib/validate.js";
 import type * as purchase from "../purchase.js";
 import type * as repair from "../repair.js";
+import type * as report from "../report.js";
 import type * as sale from "../sale.js";
 
 import type {
@@ -45,6 +46,7 @@ declare const fullApi: ApiFromModules<{
   "lib/validate": typeof lib_validate;
   purchase: typeof purchase;
   repair: typeof repair;
+  report: typeof report;
   sale: typeof sale;
 }>;
 

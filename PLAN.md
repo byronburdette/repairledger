@@ -1,6 +1,6 @@
 # Repair Ledger: Build Plan
 
-Status: **approved 2026-12-09**. Next: step 16.
+Status: **approved 2026-12-09**. Next: step 17.
 
 [SPEC.md](SPEC.md) says what to build. This file tracks the order and progress. Each step ends with something to test, a tick here, a line under "Session notes" if a later session needs to know something, and a commit.
 
@@ -60,7 +60,7 @@ No library is needed for the PWA manifest (built into Next.js), CSV export or da
 	- Test: compare against a small worked example with known answers.
 - [x] **15. Dashboard charts.** Revenue by line type, and profit over time.
 	- Test: the charts match the figures from step 14.
-- [ ] **16. Yearly export.** CSVs of purchases, sales and year-end inventory for a chosen year.
+- [x] **16. Yearly export.** CSVs of purchases, sales and year-end inventory for a chosen year.
 	- Test: open them in a spreadsheet, and confirm an item bought in one year and sold in the next is in the first year's inventory.
 - [ ] **17. Installable app.** Manifest and icons.
 	- Test: install it from the browser on desktop. Phone installation is tested after hosting (see below).
@@ -165,3 +165,8 @@ No library is needed for the PWA manifest (built into Next.js), CSV export or da
 	- The profit chart works out its own round y-axis ticks (`niceTicks` in `src/lib/chart-ticks.ts`), because Recharts picked steps like $55 from cent values. "Show as a table" gives the same numbers.
 	- Revenue by type is a plain HTML bar list, not Recharts: five rows, each with its name, amount and share above a bar.
 	- Large standalone numbers (profit, tiles) use proportional digits; `tabular-nums` is for columns and axes.
+- Step 16:
+	- The Export page (`/export`) is linked from the dashboard's header, not the nav. `report.years` lists years with records; `report.year({ year })` returns the summary and the rows for the three files.
+	- `analyze` in `convex/lib/figures.ts` is `computeFigures` plus the rows behind it (`stock`, `soldLines`, `shares`). The dashboard query still sends only the figures.
+	- The browser builds the CSVs (`src/lib/csv.ts`): amounts as plain numbers (`12.50`), a Total row, CRLF endings and a UTF-8 BOM for Excel. Text starting with `=`, `+`, `-` or `@` gets a leading `'` so a spreadsheet can't run it as a formula.
+	- The sales file has one row per sold line, with its share of fees and shipping, so its Net column adds up exactly.
