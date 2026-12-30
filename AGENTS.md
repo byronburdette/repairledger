@@ -1,3 +1,7 @@
+# Repair Ledger
+
+Read [CLAUDE.md](CLAUDE.md) first: it has this project's rules, whatever tool you are. Then [PLAN.md](PLAN.md) ("Where things stand" and the session notes) and [SPEC.md](SPEC.md).
+
 <!-- BEGIN:nextjs-agent-rules -->
 
 ## This is NOT the Next.js you know

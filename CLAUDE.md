@@ -7,14 +7,23 @@ Single-user web app that tracks the expenses, inventory and profit of a tech rep
 
 ## Workflow
 
-- Build one PLAN.md step at a time, in small pieces the user can test, then stop.
-- After each step, tick it off in PLAN.md, note anything a future session needs, and commit.
+- All 18 PLAN.md steps are done. New work comes as requests from the user. Keep the same rhythm: small pieces the user can test, then stop and say how to try it.
+- After each change, add a session note to PLAN.md if a future session needs to know something, update SPEC.md if a decision changed, and commit.
+- Push to GitHub (`origin`) only when the user asks.
 
 ## Commands
 
 - `npm run dev`: run the app (http://localhost:3000) and the local database together
 - `npm test`: run the automated tests (`npm run test:watch` reruns them on save)
+- `npm run backup` / `npm run restore -- <zip>`: save or restore the whole database (see README.md)
 - Before each commit, run `npm test`, `npm run lint`, `npm run typecheck` and `npm run format`
+
+## Working safely
+
+- The local database (`.convex/`) holds the user's real business data. Never delete it, never run `git clean -x`, and never add test data to it.
+- To try changes in a browser, use a scratch copy of the project with its own Convex deployment and ports. PLAN.md's session notes say how.
+- Don't stop the user's servers (ports 3000, 3210, 3211). Stop only processes you started.
+- The Start-menu app serves the production build from `.next`. Don't run `npm run build` while it's running (port 3000 in use).
 
 ## Stack
 

@@ -2,6 +2,15 @@
 
 Status: **approved 2026-12-09**. All 18 steps done.
 
+## Where things stand (2026-12-29)
+
+- **Done:** all 18 steps, plus the extras in the session notes below (self-starting server for the installed app, production mode, backups, error pages, README).
+- **Location:** moved on 2026-12-29 from `D:\webapps\repairledger` to `D:\projects\repairledger`. The `repairledger:` link was re-registered for the new folder (`scripts\register-launcher.ps1`). Claude Code's conversation history was copied to the new folder's project slot, so `claude --resume` there shows the build conversation.
+- **GitHub:** `origin` is `github.com/byronburdette/repairledger`. Push only when asked.
+- **Next:** nothing planned. The user brings requests. Hosting is a later idea: see "Known limits" below.
+- **Running it:** the user opens the installed app from the Start menu, which starts the production server (`scripts/app-server.ps1`, `scripts/app-start.mjs`). `npm run dev` is for development.
+- **Testing in a browser:** copy `src`, `convex`, `public`, `scripts` and the root config files (with `node_modules`) to a scratch folder. Run `CONVEX_AGENT_MODE=anonymous npx convex dev` there: a folder without `.convex` gets a new empty deployment. If its ports clash with another copy, edit `.convex/local/default/config.json`. Then run `npx next dev -p 3100`. The user's ports are 3000, 3210 and 3211. More tips are in the step 18 notes.
+
 [SPEC.md](SPEC.md) says what to build. This file tracks the order and progress. Each step ends with something to test, a tick here, a line under "Session notes" if a later session needs to know something, and a commit.
 
 ## Libraries
